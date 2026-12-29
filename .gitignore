@@ -16,6 +16,8 @@ logs/
 # Build outputs
 build/
 out/
+__pycache__/
+*.pyc
 *.o
 *.a
 *.so
