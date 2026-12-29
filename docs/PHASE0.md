@@ -74,3 +74,11 @@ Ainda faltam: número da build/canal do firmware, estado do bootloader e confirm
 - Número da versão/build: A171VVH.36-27
 
 Ainda faltam: canal/região do firmware, estado do bootloader e confirmação de backup.
+
+## Fechamento do inventário em 2026-12-28 21:59
+
+- Canal/região: RETBR
+- Bootloader: bloqueado por enquanto
+- Backup: Guilherme informou que já está no PC
+
+Inventário da Fase 0 fechado. Recuperação oficial continua sendo Motorola Software Fix; antes de qualquer etapa invasiva, confirmar no PC que o backup abre e que o Software Fix reconhece o aparelho/firmware RETBR A171VVH.36-27.

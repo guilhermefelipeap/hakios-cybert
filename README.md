@@ -6,7 +6,7 @@ The goal is a real dual-boot experience: choose Android or iOS at power-on and, 
 
 ## Status
 
-Phase 0: inventory and recovery planning. No device modification has been authorized or performed yet.
+Phase 0 inventory is complete for XT2507-1 RETBR on A171VVH.36-27 with a locked bootloader. No device modification has been authorized or performed yet.
 
 See [docs/PLAN.md](docs/PLAN.md) and [docs/PHASE0.md](docs/PHASE0.md).
 
