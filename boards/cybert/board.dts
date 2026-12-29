@@ -13,14 +13,16 @@
 	// to work on this board. No HakiOS feature driver is MediaTek yet.
 	features = <>;
 
-	// Panel: 2712x1220 (confirmed on device, Phase 0). Controller,
-	// DSI wiring and backlight type still to identify from the
-	// device tree; "soft" is a placeholder, not a finding.
+	// Panel: 2712x1220 pOLED. Multi-source from vendor DT
+	// (2026-12-29): CSOT NT37706 or Tianma VT D6126A; touch follows
+	// panel (Goodix GT9916S / FocalTech, IRQ GPIO 9, reset GPIO 60).
+	// Backlight type still unidentified; "soft" is a placeholder.
 	backlight {
 		type = "soft";
 	};
 
-	// TODO from live device tree: buttons (PMIC/GPIO), rtc, touch
-	// controller and bus, display/DSI, audio, sensors, modem, NFC,
-	// fingerprint. None are described yet on purpose.
+	// Wiring map: docs/CYBERT-WIRING.md (charger MT6375, PMIC
+	// MT6368, connsys MT6685, audio TFA98xx, NFC NXP/ST).
+	// TODO from live device tree: buttons, rtc, exact panel/touch
+	// variant of this unit, DSI timings, modem.
 };
