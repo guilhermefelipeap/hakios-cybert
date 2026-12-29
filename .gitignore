@@ -1,0 +1,22 @@
+# Apple / vendor / private material must never be committed
+*.ipsw
+*.im4p
+*.apfs
+*.dmg
+*.img
+*.bin
+*.dtb
+*.dtbo
+firmware/
+private/
+backups/
+logs/
+*.log
+
+# Build outputs
+build/
+out/
+*.o
+*.a
+*.so
+*.dylib
