@@ -25,3 +25,18 @@ HakiOS itself, beside the TB375FC precedent. The ecosystem is a
 common repo plus one repo per device; tools/hakios-device.py new
 scaffolds a device repo, so hakios-cybert already fits the shape
 they expect.
+
+## Public MediaTek port reference: IOS-for-Merlinx (2026-12-29)
+
+Yousef13710/IOS-for-Merlinx @ efd7f1b is publicly clonable (unlike
+oosexgang/hakios-mt6768, listed but not clonable). Full iOS 16.5
+natively on Redmi Note 9 (merlinx, Helio G85 MT6768, Mali-G52),
+based on HakiOS: SpringBoard, apps, touch, Wi-Fi, partial
+Bluetooth, persistent ext2 data, USB usbmuxd. Repo carries
+mtkloader, xnuloader, userland, wifi and bring-up notes.
+
+Reuse for cybert: structure of a complete public MediaTek port
+and its bring-up notes. Caveats: Mali-G52 is Bifrost, cybert's
+G615 is Valhall/CSF, so graphics do not transfer directly; their
+installer wipes the whole phone, far more destructive than this
+project's plan.
