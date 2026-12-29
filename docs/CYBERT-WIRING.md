@@ -73,3 +73,13 @@ More from the same tree:
 - SAR sensor Semtech SX937x, HL7603 regulator.
 - Wireless: connsys MT6685 (mediatek,mt6685-consys, wifi@18000000),
   same chip family as the TB375FC sibling.
+
+## Exact-build dtbo analysis (2026-12-29)
+
+dtbo.img from the owner's exact A171VVH.36-27 firmware
+(kept local, never published): 12 DT overlays. Both panels
+present (csot,nt37706 and tm,vtd6126a), so multi-source is
+confirmed in the exact build; the unit's variant still
+needs the live device tree. Touch buses: Goodix GT9916S on
+SPI (goodix_ts_spi), FocalTech on I2C. Goodix fingerprint
+present in the overlays.
