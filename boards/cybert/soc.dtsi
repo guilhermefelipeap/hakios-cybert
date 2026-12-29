@@ -1,29 +1,40 @@
 /dts-v1/;
 
 // mt6897 (MediaTek Dimensity 8350 Extreme), Mali-G615 MC6.
-// Skeleton only: block addresses are NOT filled in yet. They must come
-// from the cybert live device tree and/or the MT6897 vendor kernel
-// device tree (mt6897.dts), never guessed. Commented keys below are
-// the HakiOS platform contract (arch/arm64/boot/src/platform.h).
+// Values below are from the MT6897 vendor device tree
+// (kernel_device_modules-6.1/arch/arm64/boot/dts/mediatek/mt6897.dts
+// in hoshiyomiX/android_kernel_infinix_gt30pro @ c14e96b, a sibling
+// MT6897 device; SoC blocks are shared, board wiring is not).
+// They still must be cross-checked against the cybert live device
+// tree before any boot relies on them. Nothing here was seen on the
+// phone.
 / {
 	name = "mt6897";
 	description = "MediaTek MT6897 (Dimensity 8350)";
 
 	platform {
-		// io-base = <0x...>;      // TODO: one window over peripherals, never 0
-		// io-size = <0x...>;      // TODO
-		// gic-dist = <0x...>;     // TODO: arm,gic-v3 reg, first entry
-		// gic-redist = <0x...>;   // TODO: arm,gic-v3 reg, second entry
-		// ufs = <0x...>;          // TODO: UFS host controller reg
-		cores = <8>;               // 4x Cortex-A715 + 4x Cortex-A510
-		// core-shift = <...>;     // TODO: cpu@ reg encoding
-		// small-cores = <0x...>;  // TODO: A510 mask, from cpu@ capacity
-		psci = "smc";              // to confirm from psci node method
+		// io-base/io-size: one window over peripherals, never 0.
+		// Not in any device tree; chosen with the loader port.
+		// TODO with loader: io-base, io-size.
+		gic-dist = <0x0c400000>;        // arm,gic-v3 reg[0], size 0x40000
+		gic-redist = <0x0c440000>;      // arm,gic-v3 reg[1], size 0x200000
+		gic-redist-size = <0x200000>;
+		ufs = <0x112b0000>;             // ufshci@112b0000
+		cores = <8>;                    // 4x Cortex-A510 + 3x A715 + 1x A715
+		core-shift = <8>;               // cpu reg 0x000, 0x100, ... 0x700
+		small-cores = <0x0f>;           // cpu0-3 A510, capacity 338
+		psci = "smc";                   // psci node method, arm,psci-1.0
 	};
 
+	// Known SoC blocks for later driver families (addresses from the
+	// same vendor tree, not yet HakiOS sections):
+	//   systimer 0x1cc10000, mem-mapped systimer 0x1cc13000 (13 MHz)
+	//   usb0 (ssusb) 0x11201000 -- matches cybert cmdline
+	//     androidboot.usbcontroller=11201000.usb0
+	//   ufscfg_ao 0x112b8000, ufscfg_pdn 0x112bb000
 	// TODO sections, each a new MediaTek driver family (none exist in
-	// HakiOS yet): clocks/power (SPM, DVFS), pinctrl, PMIC (MT6363
-	// family to confirm), thermal, display/DSI, touch bus, UFS,
-	// USB, audio, connsys Wi-Fi/BT, modem, GPU Mali-G615 (CSF,
-	// SMMU, firmware) with a Metal bridge after Scion/PanVK lessons.
+	// HakiOS yet): clocks/power (SPM, DVFS), pinctrl, PMIC, thermal,
+	// display/DSI, touch bus, UFS, USB, audio, connsys Wi-Fi/BT,
+	// modem, GPU Mali-G615 (CSF, SMMU, firmware) with a Metal bridge
+	// after Scion/PanVK lessons.
 };

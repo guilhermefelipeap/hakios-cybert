@@ -54,3 +54,20 @@ expected reasons: `gic-dist`, `gic-redist` and `core-shift` missing in
 soc.dtsi platform { }, plus the later UEFI/loader sections. That is
 the correct state for a skeleton: the next values must come from the
 device tree, not from guessing.
+
+## SoC values filled (2026-12-28, Guilherme approved processing sources)
+
+From the MT6897 vendor device tree of a sibling device
+(hoshiyomiX/android_kernel_infinix_gt30pro @ c14e96b,
+mt6897.dts): GIC distributor 0x0c400000, redistributor 0x0c440000
+(size 0x200000), UFS host 0x112b0000, 8 cores with reg encoding
+0x000..0x700 (core-shift 8), small cores cpu0-3 (A510), PSCI method
+smc. The cybert device tree (Motorola-MT6897-Devs @ 4fc5436) confirms
+usb0 at 11201000 in its kernel cmdline, matching the vendor tree.
+Board wiring (panel, touch, PMIC) is not taken from the sibling.
+
+Validation now: `tools/boards.py check` passes (3 boards, 3 SoCs) and
+`doctor cybert` reports Step 1 ok; remaining are UEFI port, loader
+section and io-base/io-size, all of which need the boot path work,
+not more paper values. Values still need cross-checking against the
+cybert live device tree before any boot.
