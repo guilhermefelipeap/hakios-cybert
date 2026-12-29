@@ -40,3 +40,16 @@ and its bring-up notes. Caveats: Mali-G52 is Bifrost, cybert's
 G615 is Valhall/CSF, so graphics do not transfer directly; their
 installer wipes the whole phone, far more destructive than this
 project's plan.
+
+## Galaxy S9+ iOS 27.2.1 at 60 fps (danstronics)
+
+Reported 2026-12-29: iOS 27.2.1 on a Galaxy S9+ (Exynos
+9810, Mali-G72) at 60 fps, GPU/Metal with Liquid Glass,
+Wi-Fi, Safari, hardware video, camera, speakers/mic, IPA
+install, 8 cores, looksmgr resolution switching
+(828x1702 for 60 fps). Built on Scion + HakiOS + Mesa.
+Lesson for cybert: render below native resolution for
+fluency; the much stronger MT6897 has headroom. Caveat:
+Mali-G72 is Bifrost, cybert's Mali-G615 is Valhall/CSF,
+and the Motorola MediaTek unlock gate remains cybert's
+bottleneck. Reference only; no Apple files involved here.
