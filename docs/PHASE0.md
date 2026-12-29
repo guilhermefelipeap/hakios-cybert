@@ -94,3 +94,13 @@ the owner also confirmed the PC backup opens (2026-12-29 00:29
 America/Fortaleza). Recovery gate status: Software Fix recognises
 the phone and backup opens; exact firmware build offered by
 Software Fix still unrecorded. No invasive step authorised yet.
+
+## Exact stock firmware on the PC (2026-12-29)
+
+Motorola Software Fix downloaded the exact build running on
+the phone, A171VVH.36-27 (fingerprint and modem version
+match), into C:\ProgramData\RSA\Download\RomFiles on the
+owner's PC. Present: lk.img, boot.img and vendor_boot.img
+(64 MiB), dtbo.img, vbmeta.img, preloader.img, modem.img,
+connsys and gpueb images, super in 54 sparse chunks.
+Firmware stays local; nothing vendor is published.
