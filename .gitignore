@@ -20,3 +20,6 @@ out/
 *.a
 *.so
 *.dylib
+
+# Upstream clones (local only)
+upstream/
