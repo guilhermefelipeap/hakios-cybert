@@ -97,3 +97,11 @@ boot.img is kernel-only, header v4). Buttons: gpio-keys
 node in the base tree. RTC: mt6685_rtc under SPMI
 0x1cc04000, same MT6685 family as connsys. Firmware files
 stay local, never published.
+
+Buttons also route through the MT6363 PMIC keys
+(mt6363keys / mediatek,mt6363-keys) besides gpio-keys.
+Display pipeline blocks in the base DTB include
+disp-ccorr 0x14005000, disp-chist0 0x14006000,
+disp-color 0x14208000, disp-dither 0x1420a000 and
+disp1-wdma1 0x1421c000. Reserved-memory regions include
+ccci modem and ssmr CMA areas.
