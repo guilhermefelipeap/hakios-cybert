@@ -50,6 +50,5 @@ install, 8 cores, looksmgr resolution switching
 (828x1702 for 60 fps). Built on Scion + HakiOS + Mesa.
 Lesson for cybert: render below native resolution for
 fluency; the much stronger MT6897 has headroom. Caveat:
-Mali-G72 is Bifrost, cybert's Mali-G615 is Valhall/CSF,
-and the Motorola MediaTek unlock gate remains cybert's
-bottleneck. Reference only; no Apple files involved here.
+Mali-G72 is Bifrost, cybert's Mali-G615 is Valhall/CSF.
+Reference only; no Apple files involved here.

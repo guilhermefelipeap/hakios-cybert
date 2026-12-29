@@ -6,9 +6,9 @@ The goal is a real dual-boot experience: choose Android or iOS at power-on and, 
 
 ## Status
 
-Phase 0 inventory is complete for XT2507-1 RETBR on A171VVH.36-27 with a locked bootloader. No device modification has been authorized or performed yet.
+Phase 0 (inventory + recovery verification) and Phase 1 (off-device QEMU reproduction, XNU built from source, `boards/cybert/` skeleton) are complete for XT2507-1 RETBR on `A171VVH.36-27`. The owner unlocked the bootloader on 2026-12-29 and holds the exact stock firmware locally on PC (never committed). No partition has been written by this project yet; Phase 2 (`fbdiag` diagnostic payload) is next.
 
-See [docs/PLAN.md](docs/PLAN.md) and [docs/PHASE0.md](docs/PHASE0.md).
+See [docs/PLAN.md](docs/PLAN.md), [docs/STATUS.md](docs/STATUS.md), and [docs/PHASE0.md](docs/PHASE0.md).
 
 ## Upstream and references
 

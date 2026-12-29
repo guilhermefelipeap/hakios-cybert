@@ -9,4 +9,5 @@ clang -Wall -Wextra -o /tmp/t_touch tests/test_touch_model.c cybert_touch_model.
 clang -Wall -Wextra -o /tmp/t_models tests/test_models.c cybert_models.c && /tmp/t_models
 clang -Wall -Wextra -o /tmp/t_btn tests/test_buttons_rtc_model.c cybert_buttons_rtc_model.c && /tmp/t_btn
 clang -Wall -Wextra -o /tmp/t_power tests/test_power_model.c mt6897_power_model.c && /tmp/t_power
+clang -Wall -Wextra -o /tmp/t_wdog tests/test_watchdog_model.c mt6897_watchdog_model.c && /tmp/t_wdog
 echo "ALL DRIVER MODEL TESTS PASSED"

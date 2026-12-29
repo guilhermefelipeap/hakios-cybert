@@ -1,7 +1,9 @@
 # Boot route research for cybert (2026-12-28)
 
-Research only. Nothing was run on the phone, no exploit was used and
-no image was flashed. Bootloader is still locked.
+Research and off-device design. Nothing from this project has been
+flashed to the phone. Update (2026-12-29): the owner unlocked the
+bootloader and downloaded the exact `A171VVH.36-27` stock firmware
+locally via Motorola Software Fix.
 
 ## The precedent that matters: same SoC, full system
 
@@ -74,9 +76,11 @@ and risks, from the project and guides:
 
 ## Open questions
 
-- Does cybert LK support `fastboot boot` (RAM-only) once unlocked, or
-  is boot_a replacement the only entry, as on TB375FC/malachite?
-- Exact stock firmware availability for A171VVH.36-27 RETBR.
-- Cybert panel/touch/PMIC part numbers and buses.
+- Does cybert LK support `fastboot boot` (RAM-only) now that the
+  bootloader is unlocked, or is `boot_a` replacement the only entry,
+  as on TB375FC/malachite?
+- Which multi-source panel/touch pair is physically installed on this
+  unit (CSOT NT37706 + Goodix SPI vs. Tianma VT D6126A + FocalTech
+  I2C)?
 - Whether the TB375FC loader/UEFI work can be reused under its terms
   for a Motorola board, and what must be rewritten.
