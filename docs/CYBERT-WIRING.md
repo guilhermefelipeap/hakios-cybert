@@ -91,3 +91,9 @@ amp (I2C 0x34/0x35), FSA4480 USB-C switch (0x42), ST21NFC,
 Semtech SX937x SAR, HL7603 regulator, DW9784 tele VCM,
 SGM37864 flash (0x63), MT6368. Buttons/RTC are not in the
 overlays; they live in the base tree.
+
+Base device tree lives in vendor_boot.img (DTB ~400 KB;
+boot.img is kernel-only, header v4). Buttons: gpio-keys
+node in the base tree. RTC: mt6685_rtc under SPMI
+0x1cc04000, same MT6685 family as connsys. Firmware files
+stay local, never published.
