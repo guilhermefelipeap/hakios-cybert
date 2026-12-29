@@ -33,3 +33,16 @@ LK/AVB behaviour, modem present unlike the tablet) are the delta.
 Licence note from their matrix, applies to us too: Linux vendor
 drivers are GPL-2.0 reference reading only, not copyable into
 XNU/HakiOS code.
+
+## Update 2026-12-29
+
+- PMIC/charger part numbers are not named in the public cybert
+  device tree configs searched so far. The TB375FC (same SoC) uses
+  MT6363/MT6368/MT6319/MT6685 PMICs, MT6375 charger and MM8013
+  gauge, and runs mainline Linux 7.2 (buntOS) -- a SoC-level
+  reference only, not evidence for cybert's board.
+- A second UniXNU port on the same tablet runs a macOS desktop,
+  further evidence MT6897 is well explored by the community.
+- Still unknown for cybert: panel part, PMIC/charger/gauge parts,
+  touch bus/pins, connsys variant. Live device tree is the source
+  that settles these; public configs do not.
