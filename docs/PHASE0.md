@@ -82,3 +82,10 @@ Ainda faltam: canal/região do firmware, estado do bootloader e confirmação de
 - Backup: Guilherme informou que já está no PC
 
 Inventário da Fase 0 fechado. Recuperação oficial continua sendo Motorola Software Fix; antes de qualquer etapa invasiva, confirmar no PC que o backup abre e que o Software Fix reconhece o aparelho/firmware RETBR A171VVH.36-27.
+
+## Update 2026-12-29
+
+Guilherme confirmed Motorola Software Fix recognises the phone
+("Ele reconhece", 2026-12-29 00:28 America/Fortaleza). Still to
+confirm before any invasive step: that the PC backup actually opens,
+and which exact firmware build Software Fix offers for this unit.
