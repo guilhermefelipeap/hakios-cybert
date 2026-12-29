@@ -104,3 +104,11 @@ owner's PC. Present: lk.img, boot.img and vendor_boot.img
 (64 MiB), dtbo.img, vbmeta.img, preloader.img, modem.img,
 connsys and gpueb images, super in 54 sparse chunks.
 Firmware stays local; nothing vendor is published.
+
+## Bootloader unlocked (2026-12-29)
+
+The owner unlocked the phone's bootloader himself on
+2026-12-29 and confirmed it in chat. The unlock gate that
+blocked the boot route is open. No partition has been
+written by this project; recovery material (exact stock
+firmware on the PC, backup) remains in place.
