@@ -213,3 +213,42 @@ Logs are kept locally under `logs/` (git-ignored): `hakios-make-check-direct.log
    description for MT6897: GIC, timers, PSCI, memory, framebuffer) using the
    HakiOS board mechanism, still entirely off-device.
 3. Publish this Phase 1 update to the public repository.
+
+## Kernel built from source (2026-12-28, Guilherme approved)
+
+With Guilherme's explicit approval after a specific risk warning, the
+iPhoneOS16.5 SDK headers were fetched sparsely from theos `sdks`
+(commit `b333b3eb2067a558e1ea58f22c4457af22c234d2`, 222 MB on disk), kept
+locally outside this repository and never published. Missing host tools
+(flex, bison, m4, autoconf, automake) were extracted locally in the
+workspace without sudo; the local autotools copies needed path fixes to
+run from the workspace.
+
+`kernel/build.sh` with `TOOLCHAIN=llvm`, clang/lld 23 and
+`DARWIN_SDK` pointing at the local headers **built the kernel from
+source** (xnu-12377.121.6 + HakiOS): exit 0,
+`mach.development.bcm2837`, 18,460,472 bytes, sha256
+`e881f4a4bdbb60766ceed3767abc2dddb81d26080ca58c8dd26ea8b871aa9e26`.
+One runtime restart interrupted the first compile; resuming the same
+command finished it incrementally.
+
+The locally built kernel was then booted in the local QEMU 8.2.2 via
+the documented `tools/qemu-root.sh` + `tools/qemu-kernel.sh` path
+(UEFI AAVMF, loader, qemu-virt board, APFS ramdisk root made only of
+repository programs). Serial log shows `Darwin Kernel Version
+12377.121.6`, reached `a shell on the console` after 17 s, and the
+typed `help` and `ps` commands answered (`ps`: pid 1 launchd, pid 0
+kernel_task). Exit 0, no panic.
+
+This proves: kernel from source + loader + repository root shell under
+QEMU locally. It does not prove Darwin userland, a phone kernel linked
+by theos `ld64`, or anything on the Edge 60 Pro. No IPSW was used and
+no phone was touched.
+
+## Next concrete step (updated)
+
+1. Start the `cybert` board package skeleton in this repository
+   (device-tree description for MT6897: GIC, timers, PSCI, memory,
+   framebuffer) using the HakiOS board mechanism, still off-device.
+2. Before any invasive step: verify backup opens on the PC and Motorola
+   Software Fix recognises the XT2507-1 RETBR build.
