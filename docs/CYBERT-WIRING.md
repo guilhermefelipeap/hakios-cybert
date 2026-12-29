@@ -83,3 +83,11 @@ confirmed in the exact build; the unit's variant still
 needs the live device tree. Touch buses: Goodix GT9916S on
 SPI (goodix_ts_spi), FocalTech on I2C. Goodix fingerprint
 present in the overlays.
+
+Backlight in the exact build is mediatek,disp-conn-leds /
+mtk_leds with max/min-brightness (no longer a "soft"
+placeholder). Exact-build overlays also confirm: TFA98xx
+amp (I2C 0x34/0x35), FSA4480 USB-C switch (0x42), ST21NFC,
+Semtech SX937x SAR, HL7603 regulator, DW9784 tele VCM,
+SGM37864 flash (0x63), MT6368. Buttons/RTC are not in the
+overlays; they live in the base tree.

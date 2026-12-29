@@ -16,7 +16,8 @@
 	// Panel: 2712x1220 pOLED. Multi-source from vendor DT
 	// (2026-12-29): CSOT NT37706 or Tianma VT D6126A; touch follows
 	// panel (Goodix GT9916S / FocalTech, IRQ GPIO 9, reset GPIO 60).
-	// Backlight type still unidentified; "soft" is a placeholder.
+	// Backlight: mediatek,disp-conn-leds / mtk_leds in the
+	// exact-build dtbo; "soft" remains until its driver lands.
 	backlight {
 		type = "soft";
 	};
