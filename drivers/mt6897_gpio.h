@@ -11,6 +11,9 @@
  * NOT RUN ON A PHONE. Register offsets inside the blocks are
  * still TODO: fill from the mt6897 pinctrl source and prove
  * against a workbench model before any boot relies on this.
+ * Family layout (mainline mt6895/mt6878, 2026-12-29): mode,
+ * dir, di and do registers are contiguous PIN_FIELD ranges;
+ * exact mt6897 offsets not yet confirmed from a source.
  */
 #ifndef MT6897_GPIO_H
 #define MT6897_GPIO_H
