@@ -1,0 +1,26 @@
+/dts-v1/;
+
+// Motorola Edge 60 Pro (cybert, XT2507-1 RETBR).
+// Skeleton only: nothing here has been seen on the phone. Every value
+// must be checked against the live device tree / vendor kernel source
+// before it is relied on (HakiOS Documentation/porting.md).
+/ {
+	name = "cybert";
+	description = "Motorola Edge 60 Pro";
+	soc = "mt6897";
+
+	// Nothing yet: a feature is listed once its driver has been seen
+	// to work on this board. No HakiOS feature driver is MediaTek yet.
+	features = <>;
+
+	// Panel: 2712x1220 (confirmed on device, Phase 0). Controller,
+	// DSI wiring and backlight type still to identify from the
+	// device tree; "soft" is a placeholder, not a finding.
+	backlight {
+		type = "soft";
+	};
+
+	// TODO from live device tree: buttons (PMIC/GPIO), rtc, touch
+	// controller and bus, display/DSI, audio, sensors, modem, NFC,
+	// fingerprint. None are described yet on purpose.
+};
