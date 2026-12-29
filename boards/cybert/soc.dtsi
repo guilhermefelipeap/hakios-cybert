@@ -13,9 +13,14 @@
 	description = "MediaTek MT6897 (Dimensity 8350)";
 
 	platform {
-		// io-base/io-size: one window over peripherals, never 0.
-		// Not in any device tree; chosen with the loader port.
-		// TODO with loader: io-base, io-size.
+		io-base = <0x0c000000>;         // one window over the SoC's
+		io-size = <0x12000000>;         // peripherals, never 0; covers
+		                                // GIC 0x0c400000, UFS/USB
+		                                // 0x112xxxxx, connsys 0x18000000
+		                                // and systimer 0x1cc10000.
+		                                // Not in a device tree; derived
+		                                // 2026-12-29, to confirm with
+		                                // the loader port.
 		gic-dist = <0x0c400000>;        // arm,gic-v3 reg[0], size 0x40000
 		gic-redist = <0x0c440000>;      // arm,gic-v3 reg[1], size 0x200000
 		gic-redist-size = <0x200000>;
