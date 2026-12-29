@@ -7,7 +7,7 @@
     .section .text.boot, "ax"
     .global _image_start
     .global _start
-    .global psci_smc
+    .global psci_call
 
 _image_start:
     /* 64-byte ARM64 Linux Image header */
@@ -26,7 +26,7 @@ _start:
     /* Mask Debug, SError, IRQ, FIQ */
     msr     daifset, #0xf
 
-    /* Preserve FDT pointer passed by LK in x0 */
+    /* Preserve FDT pointer passed by LK / QEMU in x0 */
     mov     x19, x0
 
     /* Zero .bss */
@@ -54,13 +54,21 @@ _start:
     mov     x1, xzr
     mov     x2, xzr
     mov     x3, xzr
+#ifdef FBDIAG_QEMU_PL011
+    hvc     #0
+#else
     smc     #0
+#endif
 
 3:
     wfi
     b       3b
 
-/* uint64_t psci_smc(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3) */
-psci_smc:
+/* uint64_t psci_call(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3) */
+psci_call:
+#ifdef FBDIAG_QEMU_PL011
+    hvc     #0
+#else
     smc     #0
+#endif
     ret

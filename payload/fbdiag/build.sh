@@ -1,26 +1,48 @@
 #!/bin/sh
 # Build the cybert Phase 2 diagnostic payload (off-device).
-# Requires clang, ld.lld, llvm-objcopy, gzip.
+# Usage:
+#   ./build.sh         -> builds MT6897 device Image, Image.gz, and boot_fbdiag.img (v4)
+#   ./build.sh --qemu  -> builds QEMU virt PL011 test Image.qemu
+# Requires clang, ld.lld, llvm-objcopy, gzip, python3.
 set -eu
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 OUT="$DIR/build"
 mkdir -p "$OUT"
 
-CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra"
+EXTRA_FLAGS=""
+IMG_NAME="Image"
+QEMU_MODE=0
+if [ "${1:-}" = "--qemu" ]; then
+    EXTRA_FLAGS="-DFBDIAG_QEMU_PL011=1"
+    IMG_NAME="Image.qemu"
+    QEMU_MODE=1
+fi
+
+CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra $EXTRA_FLAGS"
 
 clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/fbdiag.c" -o "$OUT/fbdiag.o"
-ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" "$OUT/start.o" "$OUT/fbdiag.o"
-llvm-objcopy -O binary "$OUT/fbdiag.elf" "$OUT/Image"
-gzip -9 -c "$OUT/Image" > "$OUT/Image.gz"
+clang $CFLAGS -c "$DIR/fdt_mini.c" -o "$OUT/fdt_mini.o"
+clang $CFLAGS -c "$DIR/fb_console.c" -o "$OUT/fb_console.o"
+
+ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" \
+    "$OUT/start.o" "$OUT/fbdiag.o" "$OUT/fdt_mini.o" "$OUT/fb_console.o"
+llvm-objcopy -O binary "$OUT/fbdiag.elf" "$OUT/$IMG_NAME"
 
 # Sanity-check ARM64 Linux Image magic ("ARMd" at offset 56)
-MAGIC="$(dd if="$OUT/Image" bs=1 skip=56 count=4 2>/dev/null)"
+MAGIC="$(dd if="$OUT/$IMG_NAME" bs=1 skip=56 count=4 2>/dev/null)"
 if [ "$MAGIC" != "ARMd" ]; then
     echo "ERROR: ARM64 Image magic mismatch: $MAGIC" >&2
     exit 1
 fi
 
-ls -lh "$OUT/Image" "$OUT/Image.gz"
-echo "fbdiag build OK (off-device)"
+if [ "$QEMU_MODE" -eq 0 ]; then
+    gzip -9 -c "$OUT/$IMG_NAME" > "$OUT/Image.gz"
+    python3 "$DIR/pack_boot_v4.py" --kernel "$OUT/Image.gz" --out "$OUT/boot_fbdiag.img"
+    ls -lh "$OUT/Image" "$OUT/Image.gz" "$OUT/boot_fbdiag.img"
+else
+    ls -lh "$OUT/$IMG_NAME"
+fi
+
+echo "fbdiag build OK ($IMG_NAME)"

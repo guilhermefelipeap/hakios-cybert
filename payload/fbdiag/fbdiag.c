@@ -1,16 +1,21 @@
 /*
  * fbdiag.c — Minimal Phase 2 read-only diagnostic payload for cybert (MT6897).
  *
- * Captures CPU/EL/timer/FDT state into a structured text buffer and exits
- * cleanly back to Android via PSCI SYSTEM_RESET (with TOPRGU fallback).
+ * Captures CPU/EL/timer/FDT state into a structured text buffer, renders to
+ * any FDT-advertised framebuffer, mirrors to any FDT-advertised pstore/ramoops
+ * buffer (with cache clean), optionally logs to QEMU PL011 in CI, and exits
+ * cleanly via PSCI SYSTEM_RESET (with TOPRGU fallback on MT6897).
  *
  * NOT RUN ON A PHONE.
  */
 
 #include <stdint.h>
 #include <stddef.h>
+#include "fdt_mini.h"
+#include "fb_console.h"
 
 #define PSCI_SYSTEM_RESET       0x84000009ULL
+#define PSCI_SYSTEM_OFF         0x84000008ULL
 
 /* MT6897 SoC addresses from boards/cybert/soc.dtsi & docs/LOADER-STUDY.md */
 #define MT6897_GICR_BASE        0x0c440000ULL
@@ -21,9 +26,14 @@
 #define TOPRGU_MODE_KEY         0x22000000U
 #define TOPRGU_SWRST_KEY        0x1209U
 
-#define FDT_MAGIC_BE            0xd00dfeedU
+#ifdef FBDIAG_QEMU_PL011
+#define QEMU_PL011_BASE         0x09000000ULL
+#define PL011_DR                0x000ULL
+#define PL011_FR                0x018ULL
+#define PL011_FR_TXFF           (1U << 5)
+#endif
 
-extern uint64_t psci_smc(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3);
+extern uint64_t psci_call(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3);
 
 struct fbdiag_report {
     uint32_t magic;
@@ -34,23 +44,13 @@ struct fbdiag_report {
     uint64_t midr;
     uint64_t cntfrq;
     uint64_t fdt_ptr;
-    uint32_t fdt_magic;
-    uint32_t fdt_totalsize;
-    uint32_t fdt_version;
     uint32_t gicr_probed;
     uint64_t gicr_typer;
-    char text[1024];
+    struct fdt_summary fdt;
+    char text[1536];
 };
 
 static struct fbdiag_report g_report;
-
-static inline uint32_t bswap32(uint32_t v)
-{
-    return ((v & 0x000000ffU) << 24) |
-           ((v & 0x0000ff00U) << 8)  |
-           ((v & 0x00ff0000U) >> 8)  |
-           ((v & 0xff000000U) >> 24);
-}
 
 static inline uint64_t read_current_el(void)
 {
@@ -91,6 +91,32 @@ static inline uint64_t read_cntfrq(void)
     return v;
 }
 
+static void clean_dcache_range(const void *addr, size_t len)
+{
+    uintptr_t start = (uintptr_t)addr & ~(uintptr_t)63U;
+    uintptr_t end = (uintptr_t)addr + len;
+    for (uintptr_t p = start; p < end; p += 64U) {
+        __asm__ volatile("dc cvac, %0" :: "r"(p) : "memory");
+    }
+    __asm__ volatile("dsb sy; isb" ::: "memory");
+}
+
+#ifdef FBDIAG_QEMU_PL011
+static void qemu_uart_puts(const char *s)
+{
+    volatile uint32_t *dr = (volatile uint32_t *)(QEMU_PL011_BASE + PL011_DR);
+    volatile uint32_t *fr = (volatile uint32_t *)(QEMU_PL011_BASE + PL011_FR);
+    while (*s) {
+        if (*s == '\n') {
+            while (*fr & PL011_FR_TXFF) {}
+            *dr = '\r';
+        }
+        while (*fr & PL011_FR_TXFF) {}
+        *dr = (uint32_t)(uint8_t)*s++;
+    }
+}
+#endif
+
 static size_t append_str(char *dst, size_t cap, size_t pos, const char *s)
 {
     while (*s && pos + 1 < cap) {
@@ -118,7 +144,7 @@ static void format_report(struct fbdiag_report *r)
     size_t p = 0;
     const size_t cap = sizeof(r->text);
 
-    p = append_str(r->text, cap, p, "HakiOS cybert fbdiag v1\n");
+    p = append_str(r->text, cap, p, "HakiOS cybert fbdiag v2\n");
     p = append_str(r->text, cap, p, "EL=");
     p = append_hex64(r->text, cap, p, r->current_el);
     p = append_str(r->text, cap, p, " SCTLR=");
@@ -131,13 +157,37 @@ static void format_report(struct fbdiag_report *r)
     p = append_hex64(r->text, cap, p, r->cntfrq);
     p = append_str(r->text, cap, p, "\nFDT=");
     p = append_hex64(r->text, cap, p, r->fdt_ptr);
-    p = append_str(r->text, cap, p, " MAGIC=");
-    p = append_hex64(r->text, cap, p, r->fdt_magic);
+    p = append_str(r->text, cap, p, " VALID=");
+    p = append_hex64(r->text, cap, p, r->fdt.valid);
     p = append_str(r->text, cap, p, " SIZE=");
-    p = append_hex64(r->text, cap, p, r->fdt_totalsize);
+    p = append_hex64(r->text, cap, p, r->fdt.totalsize);
+    if (r->fdt.memory.found) {
+        p = append_str(r->text, cap, p, "\nMEM=");
+        p = append_hex64(r->text, cap, p, r->fdt.memory.base);
+        p = append_str(r->text, cap, p, " LEN=");
+        p = append_hex64(r->text, cap, p, r->fdt.memory.size);
+    }
+    if (r->fdt.pstore.found) {
+        p = append_str(r->text, cap, p, "\nPSTORE=");
+        p = append_hex64(r->text, cap, p, r->fdt.pstore.base);
+        p = append_str(r->text, cap, p, " LEN=");
+        p = append_hex64(r->text, cap, p, r->fdt.pstore.size);
+    }
+    if (r->fdt.fb.found) {
+        p = append_str(r->text, cap, p, "\nFB=");
+        p = append_hex64(r->text, cap, p, r->fdt.fb.base);
+        p = append_str(r->text, cap, p, " W=");
+        p = append_hex64(r->text, cap, p, r->fdt.fb.width);
+        p = append_str(r->text, cap, p, " H=");
+        p = append_hex64(r->text, cap, p, r->fdt.fb.height);
+    }
+    if (r->fdt.bootargs[0]) {
+        p = append_str(r->text, cap, p, "\nBOOTARGS=");
+        p = append_str(r->text, cap, p, r->fdt.bootargs);
+    }
     p = append_str(r->text, cap, p, "\nGICR_TYPER=");
     p = append_hex64(r->text, cap, p, r->gicr_typer);
-    p = append_str(r->text, cap, p, "\n");
+    p = append_str(r->text, cap, p, "\nFBDIAG DONE\n");
 }
 
 static void toprgu_fallback_reset(void)
@@ -155,7 +205,7 @@ static void toprgu_fallback_reset(void)
 void fbdiag_main(uint64_t fdt_ptr)
 {
     g_report.magic = 0x46424447U; /* "FBDG" */
-    g_report.version = 1U;
+    g_report.version = 2U;
     g_report.current_el = read_current_el();
     g_report.sctlr = read_sctlr_for_el(g_report.current_el);
     g_report.mpidr = read_mpidr();
@@ -164,13 +214,7 @@ void fbdiag_main(uint64_t fdt_ptr)
     g_report.fdt_ptr = fdt_ptr;
 
     if (fdt_ptr != 0 && (fdt_ptr & 0x3ULL) == 0) {
-        const volatile uint32_t *hdr = (const volatile uint32_t *)fdt_ptr;
-        uint32_t magic = bswap32(hdr[0]);
-        g_report.fdt_magic = magic;
-        if (magic == FDT_MAGIC_BE) {
-            g_report.fdt_totalsize = bswap32(hdr[1]);
-            g_report.fdt_version = bswap32(hdr[5]);
-        }
+        (void)fdt_mini_parse((const void *)(uintptr_t)fdt_ptr, &g_report.fdt);
     }
 
 #ifdef FBDIAG_PROBE_GICR
@@ -183,15 +227,34 @@ void fbdiag_main(uint64_t fdt_ptr)
 
     format_report(&g_report);
 
-    /*
-     * TODO (before first hardware run):
-     * 1. Walk FDT reserved-memory / chosen nodes to locate live framebuffer
-     *    and pstore/mrdump log region without hardcoding addresses.
-     * 2. Render g_report.text to framebuffer (if GOP/mtkfb address is mapped)
-     *    and flush to pstore/ramoops with clean cache maintenance (dc cvac).
-     */
+    /* Mirror report to FDT-discovered pstore/ramoops if present */
+    if (g_report.fdt.pstore.found && g_report.fdt.pstore.size >= sizeof(g_report.text)) {
+        char *dst = (char *)(uintptr_t)g_report.fdt.pstore.base;
+        for (size_t i = 0; i < sizeof(g_report.text); i++)
+            dst[i] = g_report.text[i];
+        clean_dcache_range(dst, sizeof(g_report.text));
+    }
 
+    /* Render report to FDT-discovered framebuffer if present */
+    if (g_report.fdt.fb.found && g_report.fdt.fb.base != 0) {
+        struct fb_console fb;
+        uint32_t scale = (g_report.fdt.fb.width >= 1000U) ? 3U : 2U;
+        if (fb_console_init(&fb, (void *)(uintptr_t)g_report.fdt.fb.base,
+                            g_report.fdt.fb.width, g_report.fdt.fb.height,
+                            g_report.fdt.fb.stride, scale) == 0) {
+            fb_console_clear(&fb);
+            fb_console_puts(&fb, g_report.text);
+            clean_dcache_range((void *)(uintptr_t)g_report.fdt.fb.base,
+                               (size_t)g_report.fdt.fb.stride * g_report.fdt.fb.height);
+        }
+    }
+
+#ifdef FBDIAG_QEMU_PL011
+    qemu_uart_puts(g_report.text);
+    (void)psci_call(PSCI_SYSTEM_OFF, 0, 0, 0);
+#else
     /* Auto-return to Android: PSCI SYSTEM_RESET first, TOPRGU as fallback */
-    (void)psci_smc(PSCI_SYSTEM_RESET, 0, 0, 0);
+    (void)psci_call(PSCI_SYSTEM_RESET, 0, 0, 0);
     toprgu_fallback_reset();
+#endif
 }

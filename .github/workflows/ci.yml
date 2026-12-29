@@ -12,13 +12,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install LLVM toolchain
+      - name: Install LLVM toolchain and QEMU AArch64
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm
+          sudo apt-get install -y clang lld llvm qemu-system-arm
 
       - name: Run host driver model tests
         run: sh drivers/tests/run-all.sh
 
-      - name: Build Phase 2 fbdiag AArch64 payload
+      - name: Run fbdiag host unit tests (fdt_mini + fb_console)
+        run: |
+          clang -Wall -Wextra -o /tmp/t_fbdiag \
+            payload/fbdiag/tests/test_fbdiag_host.c \
+            payload/fbdiag/fdt_mini.c \
+            payload/fbdiag/fb_console.c
+          /tmp/t_fbdiag
+
+      - name: Build Phase 2 fbdiag device image and boot v4 package
         run: sh payload/fbdiag/build.sh
+
+      - name: Boot fbdiag inside QEMU AArch64 virt and verify FDT + PSCI
+        run: |
+          sh payload/fbdiag/build.sh --qemu
+          timeout 20 qemu-system-aarch64 \
+            -machine virt -cpu cortex-a76 -m 512M \
+            -nographic -no-reboot \
+            -kernel payload/fbdiag/build/Image.qemu \
+            -append "cybert_qemu_test=1" | tee /tmp/fbdiag-qemu.log
+          grep -q "HakiOS cybert fbdiag v2" /tmp/fbdiag-qemu.log
+          grep -q "VALID=0x0000000000000001" /tmp/fbdiag-qemu.log
+          grep -q "MEM=0x0000000040000000" /tmp/fbdiag-qemu.log
+          grep -q "BOOTARGS=cybert_qemu_test=1" /tmp/fbdiag-qemu.log
+          grep -q "FBDIAG DONE" /tmp/fbdiag-qemu.log
