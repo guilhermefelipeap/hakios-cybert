@@ -71,3 +71,5 @@ More from the same tree:
 - Camera: MediaTek imgsensor, DW9784 tele VCM, SGM37864 flash LED.
 - NFC multi-source: NXP PN5xx (I2C 0x28/0x29) or ST ST21NFC (0x08).
 - SAR sensor Semtech SX937x, HL7603 regulator.
+- Wireless: connsys MT6685 (mediatek,mt6685-consys, wifi@18000000),
+  same chip family as the TB375FC sibling.
