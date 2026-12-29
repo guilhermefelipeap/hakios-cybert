@@ -89,3 +89,8 @@ Guilherme confirmed Motorola Software Fix recognises the phone
 ("Ele reconhece", 2026-12-29 00:28 America/Fortaleza). Still to
 confirm before any invasive step: that the PC backup actually opens,
 and which exact firmware build Software Fix offers for this unit.
+
+Guilherme also confirmed the PC backup opens (2026-12-29 00:29
+America/Fortaleza). Recovery gate status: Software Fix recognises
+the phone and backup opens; exact firmware build offered by
+Software Fix still unrecorded. No invasive step authorised yet.
