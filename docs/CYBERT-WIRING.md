@@ -69,3 +69,5 @@ More from the same tree:
 - Audio: TFA98xx speaker amp, FSA4480 USB-C switch.
 - Fingerprint: Goodix or Egis (multi-source, as before).
 - Camera: MediaTek imgsensor, DW9784 tele VCM, SGM37864 flash LED.
+- NFC multi-source: NXP PN5xx (I2C 0x28/0x29) or ST ST21NFC (0x08).
+- SAR sensor Semtech SX937x, HL7603 regulator.
