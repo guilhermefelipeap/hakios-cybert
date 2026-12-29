@@ -64,7 +64,7 @@ and risks, from the project and guides:
    (panel NT36532, PMICs, touch, battery gauge will differ on cybert).
 3. Identify cybert board wiring from public sources: panel, touch
    controller/bus, PMIC, backlight, buttons, fingerprint, NFC.
-4. Only with Guilherme's explicit approval for that step: unlock via
+4. Only with the owner's explicit approval for that step: unlock via
    Val Protocol, accepting factory reset and brick risk.
 5. First on-device payload: diagnostic only, in boot_a, auto-return
    by watchdog/reset, read-back sha256, Android intact on slot B.

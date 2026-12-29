@@ -9,7 +9,7 @@ is the plan that must be verified before any unlock or flash.
 
 - Recovery writes only an image that boots Android. Never chain a
   test image onto a recovery entry.
-- Next test image only after Android is back and Guilherme approves
+- Next test image only after Android is back and the owner approves
   again.
 - Write only boot_a; read back and compare sha256. Never lk, dtbo,
   vbmeta, preloader, seccfg or slot B (except the one approved
@@ -34,8 +34,8 @@ B. BROM via mtkclient, with the correct DA/auth/preloader for
    and can fetch that exact firmware (source of stock boot/lk).
 3. Stock boot_a image archived with sha256, head/tail cuts made.
 4. Fastboot read-only checks recorded (current-slot, unlocked,
-   product) -- only with Guilherme present and approving.
-5. Guilherme's explicit approval for the unlock step itself,
+   product) -- only with the owner present and approving.
+5. the owner's explicit approval for the unlock step itself,
    knowing it factory-resets and can brick.
 
 ## Open questions

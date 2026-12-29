@@ -55,7 +55,7 @@ soc.dtsi platform { }, plus the later UEFI/loader sections. That is
 the correct state for a skeleton: the next values must come from the
 device tree, not from guessing.
 
-## SoC values filled (2026-12-28, Guilherme approved processing sources)
+## SoC values filled (2026-12-28, the owner approved processing sources)
 
 From the MT6897 vendor device tree of a sibling device
 (hoshiyomiX/android_kernel_infinix_gt30pro @ c14e96b,

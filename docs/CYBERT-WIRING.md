@@ -63,7 +63,7 @@ Confirmed from it:
   both IRQ GPIO 9, reset GPIO 60, VDD GPIO 183.
 - Charger MT6375 (mt6375_chg), PMIC rail MT6368 (vtp supply),
   wireless charger CPS at I2C 0x38.
-- PVT overlay exists, matching Guilherme's PVT hardware.
+- PVT overlay exists, matching the owner's PVT hardware.
 
 More from the same tree:
 - Audio: TFA98xx speaker amp, FSA4480 USB-C switch.

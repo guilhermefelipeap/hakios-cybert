@@ -13,7 +13,7 @@ Regra: nenhuma modificação no aparelho.
 - Recuperação oficial: Motorola Software Fix no Windows identifica o aparelho e baixa firmware correspondente; resgate apaga os dados.
 - Variantes conhecidas da família: XT2507-1, XT2507-2, XT2507-5 e XT2507-6. A variante exata importa para firmware, região e método de boot.
 
-## Aguardando do aparelho de Guilherme
+## Aguardando do aparelho
 
 - [ ] Modelo exato XT2507-x
 - [ ] RAM
@@ -79,18 +79,18 @@ Ainda faltam: canal/região do firmware, estado do bootloader e confirmação de
 
 - Canal/região: RETBR
 - Bootloader: bloqueado por enquanto
-- Backup: Guilherme informou que já está no PC
+- Backup: the owner informou que já está no PC
 
 Inventário da Fase 0 fechado. Recuperação oficial continua sendo Motorola Software Fix; antes de qualquer etapa invasiva, confirmar no PC que o backup abre e que o Software Fix reconhece o aparelho/firmware RETBR A171VVH.36-27.
 
 ## Update 2026-12-29
 
-Guilherme confirmed Motorola Software Fix recognises the phone
+the owner confirmed Motorola Software Fix recognises the phone
 ("Ele reconhece", 2026-12-29 00:28 America/Fortaleza). Still to
 confirm before any invasive step: that the PC backup actually opens,
 and which exact firmware build Software Fix offers for this unit.
 
-Guilherme also confirmed the PC backup opens (2026-12-29 00:29
+the owner also confirmed the PC backup opens (2026-12-29 00:29
 America/Fortaleza). Recovery gate status: Software Fix recognises
 the phone and backup opens; exact firmware build offered by
 Software Fix still unrecorded. No invasive step authorised yet.

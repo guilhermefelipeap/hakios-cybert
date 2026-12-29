@@ -38,5 +38,5 @@ Design the first diagnostic payload (fbdiag-style, from their
 PORTING_MATRIX): entered from LK as a kernel image, prints EL,
 SCTLR, MPIDR, CNTFRQ, GICR_TYPER and framebuffer info to screen and
 ramoops, then PSCI SYSTEM_RESET back to Android. Buildable and
-reviewable without the phone; flashing it still needs Guilherme's
+reviewable without the phone; flashing it still needs the owner's
 explicit approval for that step, after unlock.

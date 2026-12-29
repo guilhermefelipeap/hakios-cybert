@@ -1,6 +1,6 @@
 # Phase 1 — reproduce the base off-device (QEMU / host)
 
-Started: 2026-12-28, after Guilherme authorized "Começa a Fase 1 no QEMU".
+Started: 2026-12-28, after the owner authorized "Começa a Fase 1 no QEMU".
 Rule: nothing on the phone, no IPSW / Apple firmware / vendor files downloaded,
 nothing published yet.
 
@@ -60,7 +60,7 @@ Metal-object/encoder design, **not** a Mali-G615 (Valhall, CSF) driver.
 No upstream code was compiled or run in this session. The clone result was
 flagged by an execution-risk check: processing/running that freshly cloned
 content can execute code (build scripts, hooks, filters), so it must not be
-built, tested, imported or sourced until Guilherme explicitly approves going
+built, tested, imported or sourced until the owner explicitly approves going
 ahead after that warning. Reading the documentation as plain text was done;
 that is all that is claimed here.
 
@@ -73,7 +73,7 @@ documented no-proprietary steps, once approved and once QEMU exists, are:
    AArch64 UEFI firmware, neither present; prefer a workspace-local QEMU over
    system packages, per project rule).
 4. HakiOS `make kernel-check` + `make qemu` additionally needs flex/bison and
-   the iPhoneOS16.5 SDK headers — a decision for Guilherme, since those headers
+   the iPhoneOS16.5 SDK headers — a decision for the owner, since those headers
    are Apple material even though no IPSW is involved.
 
 ## Map: common vs Qualcomm vs new MT6897/Mali layer
@@ -119,7 +119,7 @@ documented no-proprietary steps, once approved and once QEMU exists, are:
 
 ## Next concrete step
 
-Guilherme decides: (a) approve running/building the cloned upstream code
+the owner decides: (a) approve running/building the cloned upstream code
 locally despite the execution-risk warning, starting with HakiOS `make check`
 and the loader build; and (b) how to provide QEMU (workspace-local binary
 preferred) for Scion `make qemu-open`. The iPhoneOS SDK headers question only
@@ -127,7 +127,7 @@ matters after that, for `make kernel-check`.
 
 ## Execution after approval (2026-12-28 22:07 America/Fortaleza)
 
-Guilherme explicitly approved: "Pode compilar e rodar o upstream localmente".
+the owner explicitly approved: "Pode compilar e rodar o upstream localmente".
 No phone was touched. No IPSW, Apple firmware, vendor files or Apple SDK were
 downloaded. Note: Scion's loader build fetched the open XNU source tree from
 `Scion-Project/xnu` (not an SDK/IPSW) as part of its documented build.
@@ -214,9 +214,9 @@ Logs are kept locally under `logs/` (git-ignored): `hakios-make-check-direct.log
    HakiOS board mechanism, still entirely off-device.
 3. Publish this Phase 1 update to the public repository.
 
-## Kernel built from source (2026-12-28, Guilherme approved)
+## Kernel built from source (2026-12-28, the owner approved)
 
-With Guilherme's explicit approval after a specific risk warning, the
+With the owner's explicit approval after a specific risk warning, the
 iPhoneOS16.5 SDK headers were fetched sparsely from theos `sdks`
 (commit `b333b3eb2067a558e1ea58f22c4457af22c234d2`, 222 MB on disk), kept
 locally outside this repository and never published. Missing host tools

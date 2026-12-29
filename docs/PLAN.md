@@ -1,7 +1,7 @@
 # Plano bare-metal HakiOS — Motorola Edge 60 Pro
 
 Data: 2026-12-28
-Decisão de Guilherme: seguir a rota bare-metal com HakiOS.
+Decisão do dono: seguir a rota bare-metal com HakiOS.
 Estado: nenhuma modificação autorizada ou feita no aparelho.
 
 ## Objetivo
@@ -87,7 +87,7 @@ Wi-Fi, Bluetooth, áudio, sensores, câmera, modem/chamadas, NFC, biometria e ac
 
 ## Regras de segurança do projeto
 
-- Não desbloquear bootloader, fazer root ou gravar partição sem autorização específica de Guilherme para aquela etapa.
+- Não desbloquear bootloader, fazer root ou gravar partição sem autorização específica do dono para aquela etapa.
 - Não usar exploit sem antes confirmar variante, patch, firmware de recuperação e backup.
 - Não redistribuir IPSW, firmware Apple ou arquivos vendor.
 - Cada avanço precisa de log/prova; “compilou” não conta como “funcionou no aparelho”.
