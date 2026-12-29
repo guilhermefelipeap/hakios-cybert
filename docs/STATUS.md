@@ -11,3 +11,19 @@
 | Touch / display | Not started |
 | UFS / dual boot | Not started |
 | Mali-G615 Metal | Not started |
+
+## Documentation index (2026-12-29)
+
+- PLAN.md -- bare-metal plan and phases
+- PHASE0.md -- device inventory and recovery verification
+- PHASE1.md -- QEMU reproduction and kernel-from-source boot
+- BOOT-ROUTE.md -- MediaTek boot route research, TB375FC precedent
+- CYBERT-WIRING.md -- board wiring from public sources
+- LOADER-STUDY.md -- loader architecture study and cybert delta
+- RECOVERY-CYBERT.md -- recovery plan draft and iron rules
+- boards/cybert/ -- board package, boards.py check passes
+
+Current state: everything so far is off-device. Bootloader still
+locked, nothing flashed, no IPSW. Next research fronts: cybert
+panel/PMIC part identification from public sources, MT6897 Linux
+mainline status, and keeping the QEMU kernel build reproducible.
