@@ -64,3 +64,8 @@ Confirmed from it:
 - Charger MT6375 (mt6375_chg), PMIC rail MT6368 (vtp supply),
   wireless charger CPS at I2C 0x38.
 - PVT overlay exists, matching Guilherme's PVT hardware.
+
+More from the same tree:
+- Audio: TFA98xx speaker amp, FSA4480 USB-C switch.
+- Fingerprint: Goodix or Egis (multi-source, as before).
+- Camera: MediaTek imgsensor, DW9784 tele VCM, SGM37864 flash LED.
