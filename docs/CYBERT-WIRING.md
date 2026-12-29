@@ -1,0 +1,35 @@
+# cybert board wiring notes (2026-12-28)
+
+From the public LineageOS device tree
+(Motorola-MT6897-Devs/android_device_motorola_cybert @ 4fc5436),
+read as text. Board-level facts only; nothing from the phone itself.
+
+- Touch: FocalTech controller (`focaltech_touch_v3_u_mmi` recovery
+  module, plus generic `touchscreen_u_mmi`). Different from the
+  TB375FC's Novatek NT36532 SPI touch: touch driver is new work,
+  bus/pins still to confirm from the live device tree.
+- Fingerprint: multi-source HALs (FPC, Goodix, Egis) -- exact sensor
+  on this unit unknown, late-stage anyway.
+- NFC: NXP (`vendor.nxp.nxpnfc`, ST NFC manager package present).
+- Display: 2712x1220 (Phase 0), HDR, vendor props mention PQ/HDR10
+  panel handling; panel part number not in the device tree.
+- Kernel: GKI, boot image with DTB included, base 0x40000000,
+  pagesize 4096, cmdline `bootopt=64S3,32N2,64N2` and
+  `androidboot.usbcontroller=11201000.usb0` (matches MT6897 vendor
+  tree ssusb address).
+- Prebuilt kernel flow in LineageOS: vendor modules from
+  vendor_dlkm/system_dlkm lists in the device tree.
+
+## Reuse map from TB375FC (same MT6897)
+
+Their PORTING_MATRIX (from MT6768 loader to MT6897) is the template
+for our own: most of the loader and kernel patches reuse as-is or
+with parameters (GIC redistributor size 0x200000, core<<8, TOPRGU
+0x1c00a000, OVL 0x14402000 two pipes); new work was UFS, touch,
+SPMI PMIC, CSF GPU, gen4m wireless. For cybert the SoC parts carry
+over; the board parts (FocalTech touch, Motorola panel/PMIC wiring,
+LK/AVB behaviour, modem present unlike the tablet) are the delta.
+
+Licence note from their matrix, applies to us too: Linux vendor
+drivers are GPL-2.0 reference reading only, not copyable into
+XNU/HakiOS code.
