@@ -16,3 +16,12 @@ Pro / cybert is not listed yet.
   Snapdragon, MediaTek, Kylin and Tensor -- could shorten the
   cybert path if it lands.
 - "Most wanted" voting and a forum for porting questions.
+
+## Official MediaTek reference (2026-12-29)
+
+oosexgang/hakios-mt6768 (Infinix Hot 20, Helio G85) is public,
+with its own loader -- the closest MediaTek reference inside
+HakiOS itself, beside the TB375FC precedent. The ecosystem is a
+common repo plus one repo per device; tools/hakios-device.py new
+scaffolds a device repo, so hakios-cybert already fits the shape
+they expect.
