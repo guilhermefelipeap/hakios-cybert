@@ -46,3 +46,21 @@ XNU/HakiOS code.
 - Still unknown for cybert: panel part, PMIC/charger/gauge parts,
   touch bus/pins, connsys variant. Live device tree is the source
   that settles these; public configs do not.
+
+## Device tree found (2026-12-29)
+
+The cybert vendor device tree is public in
+Motorola-MT6897-Devs/android_kernel_motorola_cybert-modules
+@ a625fdc, arch/arm64/boot/dts/mediatek/: base mt6897.dts plus
+mt6897-cybert-{evb,dvt,dvt2,pvt,jp-*,prc-*}-overlay.dts and
+cybert-{touch,display,charger,audio,fps,ntc}.dtsi. Read as text;
+not copied into this repo.
+
+Confirmed from it:
+- GIC/UFS addresses match boards/cybert/soc.dtsi (ufshci@112b0000).
+- Panels (multi-source): CSOT NT37706 and Tianma VT D6126A.
+- Touch follows panel: FocalTech on Tianma, Goodix GT9916S on CSOT;
+  both IRQ GPIO 9, reset GPIO 60, VDD GPIO 183.
+- Charger MT6375 (mt6375_chg), PMIC rail MT6368 (vtp supply),
+  wireless charger CPS at I2C 0x38.
+- PVT overlay exists, matching Guilherme's PVT hardware.
