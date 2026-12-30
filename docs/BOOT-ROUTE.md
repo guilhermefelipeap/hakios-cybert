@@ -74,13 +74,26 @@ and risks, from the project and guides:
 6. Then loader -> UEFI -> XNU minimal (1 core, framebuffer), growing
    feature by feature as in the plan.
 
+## Confirmed on-device fastboot facts (2026-12-30, read-only + RAM-only probe)
+
+Verified directly on the owner's unlocked XT2507-1 RETBR in LK fastboot
+(zero partitions written):
+
+- `product`: `cybert`, `is-userspace`: `no`, `slot-count`: `2`
+- `securestate`: `flashing_unlocked` (Motorola LK reports unlock under
+  `securestate`, not `unlocked`)
+- `current-slot`: `b` (active stock Android lives on slot `b`, leaving
+  `boot_a` as the inactive test slot)
+- `max-download-size`: `268435456` (256 MiB)
+- `fastboot boot boot_fbdiag_avb.img`: transfer OK (16 KB), LK replies
+  `(bootloader) command is not implemented!` — confirming `fastboot boot`
+  is not supported by Motorola MT6897 LK (same as TB375FC and malachite),
+  so `boot_a` replacement is the real entry path.
+
 ## Open questions
 
-- Does cybert LK support `fastboot boot` (RAM-only) now that the
-  bootloader is unlocked, or is `boot_a` replacement the only entry,
-  as on TB375FC/malachite?
 - Which multi-source panel/touch pair is physically installed on this
-  unit (CSOT NT37706 + Goodix SPI vs. Tianma VT D6126A + FocalTech
-  I2C)?
+  unit (CSOT NT37706 + Goodix GT9916S `spi2` CS0 vs. Tianma VT D6126A +
+  FocalTech `spi2` CS1)?
 - Whether the TB375FC loader/UEFI work can be reused under its terms
   for a Motorola board, and what must be rewritten.
