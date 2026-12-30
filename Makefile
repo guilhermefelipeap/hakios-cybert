@@ -43,14 +43,14 @@ verify: build
 qemu: build
 	timeout 20 qemu-system-aarch64 \
 		-machine virt,gic-version=3 -cpu cortex-a76 -m 512M \
-		-nographic -no-reboot \
+		-display none -monitor none -serial stdio -no-reboot \
 		-semihosting-config enable=on,target=native \
 		-kernel payload/fbdiag/build/Image.qemu \
-		-append "cybert_make_qemu=1"
+		-append "cybert_make_qemu=1" </dev/null
 	timeout 20 qemu-system-aarch64 \
 		-machine virt,gic-version=3 -cpu cortex-a76 -smp 4 -m 512M \
-		-nographic -no-reboot \
-		-kernel loader/mt6897/build/stage1.qemu
+		-display none -monitor none -serial stdio -no-reboot \
+		-kernel loader/mt6897/build/stage1.qemu </dev/null
 
 clean:
 	rm -rf payload/fbdiag/build loader/mt6897/build
