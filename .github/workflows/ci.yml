@@ -25,6 +25,7 @@ jobs:
           CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -mgeneral-regs-only -O2 -Wall -Wextra"
           clang $CFLAGS -c drivers/mt6897_toprgu.c -o /tmp/mt6897_toprgu.o
           clang $CFLAGS -c drivers/mt6897_gpio_mmio.c -o /tmp/mt6897_gpio_mmio.o
+          clang $CFLAGS -c drivers/mt6897_spmi_mmio.c -o /tmp/mt6897_spmi_mmio.o
 
       - name: Run fbdiag host unit tests (fdt_mini + fb_console)
         run: |
@@ -64,3 +65,16 @@ jobs:
           grep -q "MEM=0x0000000040000000" /tmp/fbdiag-qemu.log
           grep -q "BOOTARGS=cybert_qemu_test=1" /tmp/fbdiag-qemu.log
           grep -q "FBDIAG DONE" /tmp/fbdiag-qemu.log
+
+      - name: Build and boot MT6897 stage-1 chainloader in QEMU AArch64 virt
+        run: |
+          sh loader/mt6897/build.sh
+          sh loader/mt6897/build.sh --qemu
+          timeout 20 qemu-system-aarch64 \
+            -machine virt -cpu cortex-a76 -m 512M \
+            -nographic -no-reboot \
+            -kernel loader/mt6897/build/stage1.qemu | tee /tmp/stage1-qemu.log
+          grep -q "HakiOS cybert stage1 v1" /tmp/stage1-qemu.log
+          grep -q "HANDOFF MAGIC=0x0000000043594231" /tmp/stage1-qemu.log
+          grep -q "DRAM_BASE=0x0000000040000000" /tmp/stage1-qemu.log
+          grep -q "STAGE1 HANDOFF READY" /tmp/stage1-qemu.log

@@ -42,6 +42,11 @@ BROM -> preloader -> Motorola stock LK (boot_a / fastboot boot)
 
 ## Status
 
-- `handoff.h`: defines the binary handoff record passed from stage-1 to UEFI/diag.
+- `handoff.h`: defines the binary handoff record (`CYB1`) passed from stage-1 to UEFI/diag.
+- `start.S`, `stage1.c`, `linker.ld`, `build.sh`: freestanding AArch64 stage-1
+  chainloader that arms `mt6897_toprgu_arm(30 s)` on device builds, parses the
+  live FDT in `x0` into `struct cybert_handoff`, validates any attached UEFI FD
+  (`_FVH` header), and safely returns via PSCI/TOPRGU when no UEFI FD is present.
+  Verified in CI with `qemu-system-aarch64` (`-machine virt -cpu cortex-a76`).
 - Next milestone: populate `fb_base`/`fb_stride`/`pstore_base` from the first
-  real `fbdiag` run on `cybert`, then wire the Mu-Silicium FD decompression stub.
+  real `fbdiag` run on `cybert`, then attach the Mu-Silicium MT6897 UEFI FD.

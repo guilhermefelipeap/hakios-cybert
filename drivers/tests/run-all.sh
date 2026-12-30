@@ -12,4 +12,5 @@ clang -Wall -Wextra -o /tmp/t_power tests/test_power_model.c mt6897_power_model.
 clang -Wall -Wextra -o /tmp/t_wdog tests/test_watchdog_model.c mt6897_watchdog_model.c && /tmp/t_wdog
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_toprgu_mmio tests/test_toprgu_mmio.c mt6897_toprgu.c && /tmp/t_toprgu_mmio
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_gpio_mmio tests/test_gpio_mmio.c mt6897_gpio_mmio.c && /tmp/t_gpio_mmio
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_spmi_mmio tests/test_spmi_mmio.c mt6897_spmi_mmio.c && /tmp/t_spmi_mmio
 echo "ALL DRIVER MODEL AND MMIO TESTS PASSED"

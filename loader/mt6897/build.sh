@@ -1,0 +1,48 @@
+#!/bin/sh
+# Build the cybert MT6897 stage-1 chainloader (off-device).
+# Usage:
+#   ./build.sh         -> builds MT6897 device stage1.Image, stage1.Image.gz, boot_stage1.img
+#   ./build.sh --qemu  -> builds QEMU virt PL011 test stage1.qemu
+set -eu
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$DIR/../.." && pwd)"
+OUT="$DIR/build"
+mkdir -p "$OUT"
+
+EXTRA_FLAGS=""
+IMG_NAME="stage1.Image"
+QEMU_MODE=0
+if [ "${1:-}" = "--qemu" ]; then
+    EXTRA_FLAGS="-DSTAGE1_QEMU_PL011=1"
+    IMG_NAME="stage1.qemu"
+    QEMU_MODE=1
+fi
+
+CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra $EXTRA_FLAGS"
+
+clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
+clang $CFLAGS -c "$DIR/stage1.c" -o "$OUT/stage1.o"
+clang $CFLAGS -c "$ROOT/payload/fbdiag/fdt_mini.c" -o "$OUT/fdt_mini.o"
+clang $CFLAGS -c "$ROOT/drivers/mt6897_toprgu.c" -o "$OUT/mt6897_toprgu.o"
+
+ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/stage1.elf" \
+    "$OUT/start.o" "$OUT/stage1.o" "$OUT/fdt_mini.o" "$OUT/mt6897_toprgu.o"
+llvm-objcopy -O binary "$OUT/stage1.elf" "$OUT/$IMG_NAME"
+
+MAGIC="$(dd if="$OUT/$IMG_NAME" bs=1 skip=56 count=4 2>/dev/null)"
+if [ "$MAGIC" != "ARMd" ]; then
+    echo "ERROR: ARM64 Image magic mismatch: $MAGIC" >&2
+    exit 1
+fi
+
+if [ "$QEMU_MODE" -eq 0 ]; then
+    gzip -9 -c "$OUT/$IMG_NAME" > "$OUT/stage1.Image.gz"
+    python3 "$ROOT/payload/fbdiag/pack_boot_v4.py" \
+        --kernel "$OUT/stage1.Image.gz" --out "$OUT/boot_stage1.img"
+    ls -lh "$OUT/$IMG_NAME" "$OUT/stage1.Image.gz" "$OUT/boot_stage1.img"
+else
+    ls -lh "$OUT/$IMG_NAME"
+fi
+
+echo "stage1 build OK ($IMG_NAME)"
