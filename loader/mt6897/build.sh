@@ -25,10 +25,12 @@ CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-sta
 clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/stage1.c" -o "$OUT/stage1.o"
 clang $CFLAGS -c "$ROOT/payload/fbdiag/fdt_mini.c" -o "$OUT/fdt_mini.o"
+clang $CFLAGS -c "$ROOT/payload/fbdiag/fb_console.c" -o "$OUT/fb_console.o"
 clang $CFLAGS -c "$ROOT/drivers/mt6897_toprgu.c" -o "$OUT/mt6897_toprgu.o"
 clang $CFLAGS -c "$ROOT/drivers/mt6897_psci.c" -o "$OUT/mt6897_psci.o"
+clang $CFLAGS -c "$ROOT/drivers/mt6897_timer.c" -o "$OUT/mt6897_timer.o"
 
-OBJS="$OUT/start.o $OUT/stage1.o $OUT/fdt_mini.o $OUT/mt6897_toprgu.o $OUT/mt6897_psci.o"
+OBJS="$OUT/start.o $OUT/stage1.o $OUT/fdt_mini.o $OUT/fb_console.o $OUT/mt6897_toprgu.o $OUT/mt6897_psci.o $OUT/mt6897_timer.o"
 if [ "$QEMU_MODE" -eq 1 ]; then
     clang $CFLAGS -c "$DIR/qemu_stage2_stub.S" -o "$OUT/qemu_stage2_stub.o"
     OBJS="$OBJS $OUT/qemu_stage2_stub.o"

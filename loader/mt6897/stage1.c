@@ -17,8 +17,16 @@
 #include <stddef.h>
 #include "handoff.h"
 #include "../../payload/fbdiag/fdt_mini.h"
+#include "../../payload/fbdiag/fb_console.h"
 #include "../../drivers/mt6897_toprgu.h"
 #include "../../drivers/mt6897_psci.h"
+#include "../../drivers/mt6897_timer.h"
+
+/* Confirmed MT6897 MMIO addresses (boards/cybert/soc.dtsi) */
+#define MT6897_GICD_TYPER_PA  0x0c400004ULL
+#define MT6897_GICR_TYPER_PA  0x0c440008ULL
+#define MT6897_UFSHCI_CAP_PA  0x112b0000ULL
+#define MT6897_UFSHCI_VER_PA  0x112b0008ULL
 
 /* EFI_FIRMWARE_VOLUME_HEADER signature "_FVH" at byte offset 40 */
 #define EFI_FVH_SIGNATURE_OFF 40u
@@ -124,6 +132,38 @@ void qemu_stage2_c_entry(const struct cybert_handoff *h)
     for (;;)
         __asm__ volatile("wfi");
 }
+#else
+static void fb_put_hex64(struct fb_console *fb, uint64_t v)
+{
+    static const char hex[] = "0123456789abcdef";
+    char buf[19];
+    buf[0] = '0';
+    buf[1] = 'x';
+    for (int i = 0; i < 16; i++)
+        buf[2 + i] = hex[(v >> (60 - i * 4)) & 0xfu];
+    buf[18] = '\0';
+    fb_console_puts(fb, buf);
+}
+
+static uint32_t mt6897_smp_probe_8cores(void)
+{
+    uint32_t online = 1u; /* CPU 0 already online */
+    uint64_t entry = (uint64_t)(uintptr_t)&stage1_secondary_entry;
+
+    for (uint32_t cpu = 1u; cpu < MT6897_NUM_CORES; cpu++) {
+        uint64_t mpidr = mt6897_core_mpidr(cpu);
+        if (mt6897_psci_cpu_on(MT6897_PSCI_SMC, mpidr, entry, (uint64_t)cpu) == PSCI_RET_SUCCESS) {
+            for (unsigned spin = 0; spin < 2000000u; spin++) {
+                if (g_secondary_online[cpu] != 0u) {
+                    online++;
+                    break;
+                }
+                __asm__ volatile("yield" ::: "memory");
+            }
+        }
+    }
+    return online;
+}
 #endif
 
 void stage1_main(uint64_t fdt_ptr)
@@ -183,6 +223,57 @@ void stage1_main(uint64_t fdt_ptr)
     /* Attach embedded _FVH stage-2 stub to prove stage1_jump_uefi() in QEMU CI */
     g_handoff.uefi_fd_pa = (uint64_t)(uintptr_t)qemu_stage2_fvh;
     g_handoff.uefi_fd_size = (uint64_t)(uintptr_t)(qemu_stage2_fvh_end - qemu_stage2_fvh);
+#else
+    /* Real Edge 60 Pro (MT6897) Phase 3A hardware bring-up on live framebuffer */
+    struct fb_console fb;
+    int have_fb = 0;
+    if (g_handoff.fb.phys_base != 0ULL &&
+        fb_console_init(&fb, (void *)(uintptr_t)g_handoff.fb.phys_base,
+                        g_handoff.fb.width, g_handoff.fb.height,
+                        g_handoff.fb.stride_bytes, 4U) == 0) {
+        have_fb = 1;
+        fb_console_fill_rect(&fb, 0U, 140U, fb.width, 1560U, fb.bg_color);
+        fb_console_fill_rect(&fb, fb.margin_x, 165U,
+                             fb.width - 2U * fb.margin_x, 16U, fb.fg_color);
+        fb_console_puts(&fb, "HAKIOS CYBERT STAGE1 V3\n");
+    }
+
+    uint32_t psci_ver = mt6897_psci_version(MT6897_PSCI_SMC);
+    if (have_fb) {
+        fb_console_puts(&fb, "PSCI_VER=");
+        fb_put_hex64(&fb, psci_ver);
+        fb_console_puts(&fb, "\n");
+        __asm__ volatile("dsb sy" ::: "memory");
+    }
+
+    uint32_t smp_online = mt6897_smp_probe_8cores();
+    if (have_fb) {
+        fb_console_puts(&fb, "SMP_ONLINE=");
+        fb_put_hex64(&fb, smp_online);
+        fb_console_puts(&fb, " / 8\n");
+        __asm__ volatile("dsb sy" ::: "memory");
+    }
+
+    if (have_fb) {
+        fb_console_puts(&fb, "GICD_TYPER=");
+        __asm__ volatile("dsb sy" ::: "memory");
+        uint32_t gicd_typer = *(const volatile uint32_t *)(uintptr_t)MT6897_GICD_TYPER_PA;
+        fb_put_hex64(&fb, gicd_typer);
+        fb_console_puts(&fb, "\nGICR_TYPER=");
+        __asm__ volatile("dsb sy" ::: "memory");
+        uint64_t gicr_typer = *(const volatile uint64_t *)(uintptr_t)MT6897_GICR_TYPER_PA;
+        fb_put_hex64(&fb, gicr_typer);
+        fb_console_puts(&fb, "\nUFS_VER=");
+        __asm__ volatile("dsb sy" ::: "memory");
+        uint32_t ufs_ver = *(const volatile uint32_t *)(uintptr_t)MT6897_UFSHCI_VER_PA;
+        fb_put_hex64(&fb, ufs_ver);
+        fb_console_puts(&fb, "\nUFS_CAP=");
+        __asm__ volatile("dsb sy" ::: "memory");
+        uint32_t ufs_cap = *(const volatile uint32_t *)(uintptr_t)MT6897_UFSHCI_CAP_PA;
+        fb_put_hex64(&fb, ufs_cap);
+        fb_console_puts(&fb, "\nCYB1 HANDOFF READY\n");
+        __asm__ volatile("dsb sy" ::: "memory");
+    }
 #endif
 
     if (g_handoff.uefi_fd_pa != 0ULL &&
@@ -194,6 +285,11 @@ void stage1_main(uint64_t fdt_ptr)
 #ifdef STAGE1_QEMU_PL011
     mt6897_psci_system_off(STAGE1_CONDUIT);
 #else
+    /* Hold 45 seconds (kicking TOPRGU every 2 s) so owner can read all values comfortably */
+    for (int sec2 = 0; sec2 < 22; sec2++) {
+        mt6897_toprgu_kick(MT6897_TOPRGU_BASE);
+        mt6897_delay_us(2000000ULL);
+    }
     mt6897_psci_system_reset(STAGE1_CONDUIT);
     mt6897_toprgu_swrst(MT6897_TOPRGU_BASE);
 #endif
