@@ -13,11 +13,11 @@
 	// to work on this board. No HakiOS feature driver is MediaTek yet.
 	features = <>;
 
-	// Panel: 2712x1220 pOLED. Multi-source from vendor DT
-	// (2026-12-29): CSOT NT37706 or Tianma VT D6126A; touch follows
-	// panel (Goodix GT9916S / FocalTech, IRQ GPIO 9, reset GPIO 60).
-	// Backlight: mediatek,disp-conn-leds / mtk_leds in the
-	// exact-build dtbo; "soft" remains until its driver lands.
+	// Panel: 1220x2712 pOLED. Confirmed on physical unit (2026-12-30,
+	// read-only adb): CSOT NT37706 + Goodix GT9916S (spi2 CS0, IRQ GPIO 9,
+	// reset GPIO 60, VDD GPIO 183). Live ramoops: 0x48090000 (0xe0000).
+	// Backlight: mediatek,disp-conn-leds / mtk_leds in exact-build dtbo;
+	// "soft" remains until its driver lands.
 	backlight {
 		type = "soft";
 	};

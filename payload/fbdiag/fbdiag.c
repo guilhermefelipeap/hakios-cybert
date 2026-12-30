@@ -116,8 +116,14 @@ static inline uint64_t read_cntfrq(void)
     return v;
 }
 
-static void clean_dcache_range(const void *addr, size_t len)
+static void clean_dcache_range(const void *addr, size_t len, uint64_t sctlr)
 {
+    /* When D-cache is disabled (SCTLR.C == 0, typical at LK entry), writes
+     * already bypass cache to DRAM; only issue a data sync barrier. */
+    if ((sctlr & (1ULL << 2)) == 0ULL) {
+        __asm__ volatile("dsb sy; isb" ::: "memory");
+        return;
+    }
     uintptr_t start = (uintptr_t)addr & ~(uintptr_t)63U;
     uintptr_t end = (uintptr_t)addr + len;
     for (uintptr_t p = start; p < end; p += 64U) {
@@ -329,7 +335,7 @@ void fbdiag_main(uint64_t fdt_ptr)
         char *dst = (char *)(uintptr_t)log_pa;
         for (size_t i = 0; i < sizeof(g_report.text); i++)
             dst[i] = g_report.text[i];
-        clean_dcache_range(dst, sizeof(g_report.text));
+        clean_dcache_range(dst, sizeof(g_report.text), g_report.sctlr);
     }
 
     /* Render report to FDT-discovered framebuffer (simple-framebuffer or atag,videolfb) */
@@ -342,7 +348,8 @@ void fbdiag_main(uint64_t fdt_ptr)
             fb_console_clear(&fb);
             fb_console_puts(&fb, g_report.text);
             clean_dcache_range((void *)(uintptr_t)g_report.fdt.fb.base,
-                               (size_t)g_report.fdt.fb.stride * g_report.fdt.fb.height);
+                               (size_t)g_report.fdt.fb.stride * g_report.fdt.fb.height,
+                               g_report.sctlr);
         }
     }
 

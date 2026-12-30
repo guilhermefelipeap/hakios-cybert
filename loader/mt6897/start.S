@@ -26,6 +26,20 @@ _start:
     msr     daifset, #0xf
     mov     x19, x0                     /* preserve FDT pointer from LK / QEMU */
 
+    /* Install fail-safe VBAR_EL1/EL2 exception vectors */
+    adrp    x1, stage1_vectors
+    add     x1, x1, :lo12:stage1_vectors
+    mrs     x2, CurrentEL
+    lsr     x2, x2, #2
+    cmp     x2, #2
+    b.eq    0f
+    msr     vbar_el1, x1
+    b       10f
+0:
+    msr     vbar_el2, x1
+10:
+    isb
+
     adrp    x1, __bss_start
     add     x1, x1, :lo12:__bss_start
     adrp    x2, __bss_end
@@ -94,3 +108,28 @@ stage1_jump_uefi:
     dsb     sy
     isb
     br      x2
+
+stage1_abort_reset:
+#ifdef STAGE1_QEMU_PL011
+    ldr     x0, =0x84000008
+    mov     x1, xzr
+    mov     x2, xzr
+    mov     x3, xzr
+    hvc     #0
+#else
+    ldr     x0, =0x84000009
+    mov     x1, xzr
+    mov     x2, xzr
+    mov     x3, xzr
+    smc     #0
+#endif
+9:
+    wfi
+    b       9b
+
+    .balign 2048
+stage1_vectors:
+    .rept 16
+    b       stage1_abort_reset
+    .space  124, 0
+    .endr

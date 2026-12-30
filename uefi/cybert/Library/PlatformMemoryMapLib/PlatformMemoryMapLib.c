@@ -34,8 +34,11 @@ static const struct cybert_mem_region g_cybert_mem_map[] = {
     /* LK DTB container region (0x47c80000, ~400 KiB -> reserve 2 MiB) */
     { "LK_DTB_RESERVED", 0x47C00000ULL,         0x00200000ULL,       CYBERT_MEM_WRITE_BACK },
 
-    /* Main OS DRAM pool (lower 2.5 GiB window; upper 12 GB banks added from live FDT) */
-    { "OS_DRAM_LOW",     0x48000000ULL,         0xB8000000ULL,       CYBERT_MEM_WRITE_BACK },
+    /* Live ramoops/pstore region confirmed on physical cybert (/proc/cmdline 2026-12-30) */
+    { "RAMOOPS_PSTORE",  CYBERT_RAMOOPS_PA,     CYBERT_RAMOOPS_SIZE, CYBERT_MEM_WRITE_BACK },
+
+    /* Main OS DRAM pool (above ramoops 0x48170000; upper 12 GB banks added from live FDT) */
+    { "OS_DRAM_LOW",     0x48200000ULL,         0xB7E00000ULL,       CYBERT_MEM_WRITE_BACK },
 };
 
 const struct cybert_mem_region *cybert_get_memory_map(size_t *out_count)
