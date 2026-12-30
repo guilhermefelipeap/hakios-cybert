@@ -5,16 +5,17 @@
 #include "mt6897_mmio.h"
 
 /*
- * MediaTek PMIF SWINF channel 0 default offsets (MT68xx family;
- * verify exact MT6897 offsets against spmi-mtk-pmif before hardware use).
+ * MediaTek MT6897 PMIF SWINF channel 2 offsets — verified live on physical
+ * Motorola Edge 60 Pro (2026-12-30, inside XNU): MT6363 (SID 4) and MT6368
+ * (SID 5) both answered rc=0 via SWINF2 @ 0x1cc04000 + 0x880.
  */
 const struct mt6897_spmi_layout mt6897_spmi_default_layout = {
     .base          = MT6897_SPMI_PMIF_BASE,
-    .swinf_acc     = 0x0c00u,
-    .swinf_wdata   = 0x0c04u,
-    .swinf_rdata   = 0x0c14u,
-    .swinf_vld_clr = 0x0c24u,
-    .swinf_sta     = 0x0c28u,
+    .swinf_acc     = 0x0880u,
+    .swinf_wdata   = 0x0884u,
+    .swinf_rdata   = 0x0894u,
+    .swinf_vld_clr = 0x08a4u,
+    .swinf_sta     = 0x08a8u,
     .poll_limit    = 10000u,
 };
 
