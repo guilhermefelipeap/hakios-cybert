@@ -17,8 +17,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld llvm qemu-system-arm
 
-      - name: Run host driver model tests
+      - name: Run host driver model and mock-MMIO tests
         run: sh drivers/tests/run-all.sh
+
+      - name: Cross-compile real MT6897 MMIO drivers for AArch64
+        run: |
+          CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -mgeneral-regs-only -O2 -Wall -Wextra"
+          clang $CFLAGS -c drivers/mt6897_toprgu.c -o /tmp/mt6897_toprgu.o
+          clang $CFLAGS -c drivers/mt6897_gpio_mmio.c -o /tmp/mt6897_gpio_mmio.o
 
       - name: Run fbdiag host unit tests (fdt_mini + fb_console)
         run: |
@@ -29,7 +35,21 @@ jobs:
           /tmp/t_fbdiag
 
       - name: Build Phase 2 fbdiag device image and boot v4 package
-        run: sh payload/fbdiag/build.sh
+        run: |
+          sh payload/fbdiag/build.sh
+          (cd payload/fbdiag/build && sha256sum Image Image.gz boot_fbdiag.img > SHA256SUMS)
+          cat payload/fbdiag/build/SHA256SUMS
+
+      - name: Upload fbdiag boot v4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fbdiag-cybert-boot-v4
+          path: |
+            payload/fbdiag/build/Image
+            payload/fbdiag/build/Image.gz
+            payload/fbdiag/build/boot_fbdiag.img
+            payload/fbdiag/build/SHA256SUMS
+          retention-days: 30
 
       - name: Boot fbdiag inside QEMU AArch64 virt and verify FDT + PSCI
         run: |

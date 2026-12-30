@@ -10,4 +10,6 @@ clang -Wall -Wextra -o /tmp/t_models tests/test_models.c cybert_models.c && /tmp
 clang -Wall -Wextra -o /tmp/t_btn tests/test_buttons_rtc_model.c cybert_buttons_rtc_model.c && /tmp/t_btn
 clang -Wall -Wextra -o /tmp/t_power tests/test_power_model.c mt6897_power_model.c && /tmp/t_power
 clang -Wall -Wextra -o /tmp/t_wdog tests/test_watchdog_model.c mt6897_watchdog_model.c && /tmp/t_wdog
-echo "ALL DRIVER MODEL TESTS PASSED"
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_toprgu_mmio tests/test_toprgu_mmio.c mt6897_toprgu.c && /tmp/t_toprgu_mmio
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_gpio_mmio tests/test_gpio_mmio.c mt6897_gpio_mmio.c && /tmp/t_gpio_mmio
+echo "ALL DRIVER MODEL AND MMIO TESTS PASSED"
