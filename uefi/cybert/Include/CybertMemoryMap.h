@@ -40,6 +40,7 @@
 #define CYBERT_LVTS_BASE            0x10315000ULL
 
 #define CYBERT_UART0_BASE           0x11001000ULL /* NOTE: 0x11002000 is uart1 (gated) */
+#define CYBERT_SPI2_BASE            0x11012000ULL /* Goodix GT9916S touch bus (mediatek,mt6985-spi) */
 #define CYBERT_SSUSB_BASE           0x11201000ULL
 #define CYBERT_UFSHCI_BASE          0x112b0000ULL
 
