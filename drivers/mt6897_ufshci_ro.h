@@ -35,6 +35,12 @@
 #define UFSHCI_HCS_UTMRLRDY         (1u << 2)
 #define UFSHCI_HCS_UCRDY            (1u << 3) /* UIC Command Ready */
 
+/* IS status bits */
+#define UFSHCI_IS_UCCS              (1u << 10) /* UIC Command Completion Status */
+
+/* JEDEC UniPro DME opcodes */
+#define UFSHCI_UIC_DME_LINKSTARTUP  0x16u
+
 /* HCE enable bit */
 #define UFSHCI_HCE_ENABLE           (1u << 0)
 
@@ -51,6 +57,7 @@ struct mt6897_ufshci_info {
 
 int mt6897_ufshci_probe_ro(uintptr_t base, struct mt6897_ufshci_info *out);
 int mt6897_ufshci_enable_hce(uintptr_t base, unsigned poll_limit);
+int mt6897_ufshci_dme_linkstartup(uintptr_t base, unsigned poll_limit);
 int mt6897_ufshci_is_link_ready(uintptr_t base);
 
 #endif /* MT6897_UFSHCI_RO_H */

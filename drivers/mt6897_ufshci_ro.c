@@ -45,6 +45,43 @@ int mt6897_ufshci_enable_hce(uintptr_t base, unsigned poll_limit)
     return -1;
 }
 
+int mt6897_ufshci_dme_linkstartup(uintptr_t base, unsigned poll_limit)
+{
+    if (base == 0 || poll_limit == 0)
+        return -1;
+
+    /* Wait for UIC Command Ready (HCS.UCRDY) */
+    unsigned ready = 0;
+    for (unsigned i = 0; i < poll_limit; i++) {
+        if ((mt6897_mmio_read32(base + UFSHCI_REG_HCS) & UFSHCI_HCS_UCRDY) != 0u) {
+            ready = 1;
+            break;
+        }
+    }
+    if (!ready)
+        return -2;
+
+    /* Clear stale UCCS, issue JEDEC DME_LINKSTARTUP (0x16) */
+    mt6897_mmio_write32(base + UFSHCI_REG_IS, UFSHCI_IS_UCCS);
+    mt6897_mmio_write32(base + UFSHCI_REG_UICCMDARG1, 0u);
+    mt6897_mmio_write32(base + UFSHCI_REG_UICCMDARG2, 0u);
+    mt6897_mmio_write32(base + UFSHCI_REG_UICCMDARG3, 0u);
+    mt6897_mmio_write32(base + UFSHCI_REG_UICCMD, UFSHCI_UIC_DME_LINKSTARTUP);
+    mt6897_mmio_barrier();
+
+    for (unsigned i = 0; i < poll_limit; i++) {
+        if ((mt6897_mmio_read32(base + UFSHCI_REG_IS) & UFSHCI_IS_UCCS) != 0u) {
+            mt6897_mmio_write32(base + UFSHCI_REG_IS, UFSHCI_IS_UCCS);
+            uint32_t err = mt6897_mmio_read32(base + UFSHCI_REG_UICCMDARG2) & 0xffu;
+            if (err != 0u)
+                return -3;
+            uint32_t hcs = mt6897_mmio_read32(base + UFSHCI_REG_HCS);
+            return ((hcs & UFSHCI_HCS_DP) != 0u) ? 0 : -4;
+        }
+    }
+    return -5;
+}
+
 int mt6897_ufshci_is_link_ready(uintptr_t base)
 {
     if (base == 0)
