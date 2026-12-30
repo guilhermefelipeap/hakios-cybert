@@ -32,6 +32,7 @@ via `loader/mt6897/` (Mini-UEFI PE32+ host + `XNULOADER v3`, no EDK2 required):
      - **SPMI-PMIF** (`0x1cc04000`, SWINF2 `0x880`, **`opc=3` `PMIF_CMD_EXT_REG_LONG`**): full bus scan verified live (`SID 4 = MT6363 0x6340`, `SID 5 = MT6368 0x6830`, `SID 6/7/8 = 0x1511`, `SID 9 = MT6685 0x8530`)
      - **LVTS Thermal** (`0x10315000`, `MSR0..3 = 0x3c3c 0x3c3e 0x3c51 0x3c59`, all 4 die sensors live)
      - **USB0 / SSUSB** (`0x11201000`, `r00=0x20`, `r04=0xff`, `r10=0x20`, powered and responding read-only)
+     - **GPUEB / Mali-G615 MC6** (`0x13c00000` / `0x13000000`, readable with zero SError; returns `0` because MFG power domain is gated off at LK handoff)
 
 ## Build & Pack Flow (WSL2 Ubuntu 24.04)
 
