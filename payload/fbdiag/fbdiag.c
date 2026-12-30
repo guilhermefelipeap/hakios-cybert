@@ -116,6 +116,7 @@ static inline uint64_t read_cntfrq(void)
     return v;
 }
 
+#ifndef FBDIAG_TIMER_ONLY
 static void clean_dcache_range(const void *addr, size_t len, uint64_t sctlr)
 {
     /* When D-cache is disabled (SCTLR.C == 0, typical at LK entry), writes
@@ -131,6 +132,7 @@ static void clean_dcache_range(const void *addr, size_t len, uint64_t sctlr)
     }
     __asm__ volatile("dsb sy; isb" ::: "memory");
 }
+#endif
 
 #ifdef FBDIAG_QEMU_PL011
 static void qemu_uart_puts(const char *s)
@@ -318,6 +320,7 @@ void fbdiag_main(uint64_t fdt_ptr)
     /* Format report (pure RAM + FDT, zero risky MMIO reads) */
     format_report(&g_report);
 
+#ifndef FBDIAG_TIMER_ONLY
     /* Mirror report to FDT-discovered pstore/ramoops, or confirmed live PA on cybert */
     uint64_t log_pa = 0ULL;
     uint64_t log_sz = 0ULL;
@@ -352,10 +355,16 @@ void fbdiag_main(uint64_t fdt_ptr)
                                g_report.sctlr);
         }
     }
+#endif
 
 #ifndef FBDIAG_QEMU_PL011
+#ifdef FBDIAG_TIMER_ONLY
+    /* Path B isolation test: zero external writes, 5 s timer hold + PSCI reset */
+    mt6897_delay_us(5000000ULL);
+#else
     /* Hold 15 seconds on real hardware so the owner can read the screen clearly */
     mt6897_delay_us(15000000ULL);
+#endif
 #endif
 
 #ifdef FBDIAG_QEMU_PL011

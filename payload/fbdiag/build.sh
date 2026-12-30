@@ -15,10 +15,15 @@ mkdir -p "$OUT"
 EXTRA_FLAGS=""
 IMG_NAME="Image"
 QEMU_MODE=0
+TIMER_ONLY=0
 if [ "${1:-}" = "--qemu" ]; then
     EXTRA_FLAGS="-DFBDIAG_QEMU_PL011=1"
     IMG_NAME="Image.qemu"
     QEMU_MODE=1
+elif [ "${1:-}" = "--timer-only" ]; then
+    EXTRA_FLAGS="-DFBDIAG_TIMER_ONLY=1"
+    IMG_NAME="Image.timer5s"
+    TIMER_ONLY=1
 fi
 
 CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -Werror $EXTRA_FLAGS"
@@ -45,11 +50,16 @@ if [ "$MAGIC" != "ARMd" ]; then
     exit 1
 fi
 
-if [ "$QEMU_MODE" -eq 0 ]; then
+if [ "$QEMU_MODE" -eq 0 ] && [ "$TIMER_ONLY" -eq 0 ]; then
     gzip -9 -c "$OUT/$IMG_NAME" > "$OUT/Image.gz"
     python3 "$DIR/pack_boot_v4.py" --kernel "$OUT/Image.gz" --out "$OUT/boot_fbdiag.img"
     python3 "$DIR/avb_footer.py" --in "$OUT/boot_fbdiag.img" --out "$OUT/boot_fbdiag_avb.img"
     ls -lh "$OUT/Image" "$OUT/Image.gz" "$OUT/boot_fbdiag.img" "$OUT/boot_fbdiag_avb.img"
+elif [ "$TIMER_ONLY" -eq 1 ]; then
+    gzip -9 -c "$OUT/$IMG_NAME" > "$OUT/Image.timer5s.gz"
+    python3 "$DIR/pack_boot_v4.py" --kernel "$OUT/Image.timer5s.gz" --out "$OUT/boot_fbdiag_timer5s.img"
+    python3 "$DIR/avb_footer.py" --in "$OUT/boot_fbdiag_timer5s.img" --out "$OUT/boot_fbdiag_timer5s_64m.img" --partition-size 67108864
+    ls -lh "$OUT/boot_fbdiag_timer5s_64m.img"
 else
     ls -lh "$OUT/$IMG_NAME"
 fi
