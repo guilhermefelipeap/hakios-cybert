@@ -59,19 +59,33 @@ jobs:
             payload/fbdiag/build/SHA256SUMS
           retention-days: 30
 
-      - name: Boot fbdiag inside QEMU AArch64 virt and verify FDT + PSCI
+      - name: Boot fbdiag inside QEMU AArch64 virt (GICv3 + timer + fb screenshot)
         run: |
           sh payload/fbdiag/build.sh --qemu
           timeout 20 qemu-system-aarch64 \
-            -machine virt -cpu cortex-a76 -m 512M \
+            -machine virt,gic-version=3 -cpu cortex-a76 -m 512M \
             -nographic -no-reboot \
+            -semihosting-config enable=on,target=native \
             -kernel payload/fbdiag/build/Image.qemu \
             -append "cybert_qemu_test=1" | tee /tmp/fbdiag-qemu.log
           grep -q "HakiOS cybert fbdiag v2" /tmp/fbdiag-qemu.log
           grep -q "VALID=0x0000000000000001" /tmp/fbdiag-qemu.log
           grep -q "MEM=0x0000000040000000" /tmp/fbdiag-qemu.log
           grep -q "BOOTARGS=cybert_qemu_test=1" /tmp/fbdiag-qemu.log
+          grep -q "GICV3_INIT=OK" /tmp/fbdiag-qemu.log
+          grep -q "TIMER_20MS_US=" /tmp/fbdiag-qemu.log
           grep -q "FBDIAG DONE" /tmp/fbdiag-qemu.log
+          python3 payload/fbdiag/raw_to_png.py \
+            --in /tmp/fbdiag-screen.raw \
+            --out /tmp/fbdiag-qemu-screen.png \
+            --width 640 --height 360
+
+      - name: Upload QEMU fbdiag rendered screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: fbdiag-qemu-screenshot
+          path: /tmp/fbdiag-qemu-screen.png
+          retention-days: 30
 
       - name: Build and boot MT6897 stage-1 chainloader in QEMU AArch64 virt
         run: |

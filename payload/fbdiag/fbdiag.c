@@ -2,9 +2,15 @@
  * fbdiag.c — Minimal Phase 2 read-only diagnostic payload for cybert (MT6897).
  *
  * Captures CPU/EL/timer/FDT state into a structured text buffer, renders to
- * any FDT-advertised framebuffer, mirrors to any FDT-advertised pstore/ramoops
- * buffer (with cache clean), optionally logs to QEMU PL011 in CI, and exits
- * cleanly via PSCI SYSTEM_RESET (with TOPRGU fallback on MT6897).
+ * any FDT-advertised framebuffer (with 5 s hold on device), mirrors to any
+ * FDT-advertised pstore/ramoops buffer (with cache clean), and exits cleanly
+ * via PSCI SYSTEM_RESET (with TOPRGU fallback on MT6897).
+ *
+ * Under -DFBDIAG_QEMU_PL011=1 (QEMU virt,gic-version=3 CI emulation):
+ *   - Exercises real mt6897_gicv3 on QEMU's emulated GICv3 (0x08000000/0x080a0000)
+ *   - Exercises real mt6897_timer (20 ms delay measured via cntpct_el0)
+ *   - Renders the live diagnostic report to a 640x360 XRGB8888 framebuffer via
+ *     fb_console and saves it via ARM64 semihosting for PNG screenshot verification.
  *
  * NOT RUN ON A PHONE.
  */
@@ -14,6 +20,9 @@
 #include "fdt_mini.h"
 #include "fb_console.h"
 #include "../../drivers/mt6897_timer.h"
+#ifdef FBDIAG_QEMU_PL011
+#include "../../drivers/mt6897_gicv3.h"
+#endif
 
 #define PSCI_SYSTEM_RESET       0x84000009ULL
 #define PSCI_SYSTEM_OFF         0x84000008ULL
@@ -32,6 +41,11 @@
 #define PL011_DR                0x000ULL
 #define PL011_FR                0x018ULL
 #define PL011_FR_TXFF           (1U << 5)
+#define QEMU_VIRT_GICD_BASE     0x08000000ULL
+#define QEMU_VIRT_GICR_BASE     0x080a0000ULL
+#define QEMU_FB_W               640U
+#define QEMU_FB_H               360U
+static uint32_t g_qemu_fb[QEMU_FB_W * QEMU_FB_H];
 #endif
 
 extern uint64_t psci_call(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3);
@@ -47,6 +61,9 @@ struct fbdiag_report {
     uint64_t fdt_ptr;
     uint32_t gicr_probed;
     uint64_t gicr_typer;
+    uint32_t qemu_gic_ok;
+    uint32_t qemu_gic_irqs;
+    uint64_t qemu_timer_us;
     struct fdt_summary fdt;
     char text[1536];
 };
@@ -115,6 +132,32 @@ static void qemu_uart_puts(const char *s)
         while (*fr & PL011_FR_TXFF) {}
         *dr = (uint32_t)(uint8_t)*s++;
     }
+}
+
+static long semihost_call(uint64_t op, const void *arg)
+{
+    register uint64_t x0 __asm__("x0") = op;
+    register uint64_t x1 __asm__("x1") = (uint64_t)(uintptr_t)arg;
+    __asm__ volatile("hlt #0xf000" : "+r"(x0) : "r"(x1) : "memory");
+    return (long)x0;
+}
+
+static void qemu_dump_fb_semihost(const char *path, const void *buf, size_t len)
+{
+    size_t plen = 0;
+    while (path[plen])
+        plen++;
+
+    uint64_t open_args[3] = { (uint64_t)(uintptr_t)path, 5ULL /* "wb" */, plen };
+    long fd = semihost_call(0x01ULL /* SYS_OPEN */, open_args);
+    if (fd < 0)
+        return;
+
+    uint64_t write_args[3] = { (uint64_t)fd, (uint64_t)(uintptr_t)buf, len };
+    (void)semihost_call(0x05ULL /* SYS_WRITE */, write_args);
+
+    uint64_t close_args[1] = { (uint64_t)fd };
+    (void)semihost_call(0x02ULL /* SYS_CLOSE */, close_args);
 }
 #endif
 
@@ -186,6 +229,14 @@ static void format_report(struct fbdiag_report *r)
         p = append_str(r->text, cap, p, "\nBOOTARGS=");
         p = append_str(r->text, cap, p, r->fdt.bootargs);
     }
+    if (r->qemu_gic_ok) {
+        p = append_str(r->text, cap, p, "\nGICV3_INIT=OK MAX_IRQS=");
+        p = append_hex64(r->text, cap, p, r->qemu_gic_irqs);
+    }
+    if (r->qemu_timer_us) {
+        p = append_str(r->text, cap, p, "\nTIMER_20MS_US=");
+        p = append_hex64(r->text, cap, p, r->qemu_timer_us);
+    }
     p = append_str(r->text, cap, p, "\nGICR_TYPER=");
     p = append_hex64(r->text, cap, p, r->gicr_typer);
     p = append_str(r->text, cap, p, "\nFBDIAG DONE\n");
@@ -196,7 +247,6 @@ static void toprgu_fallback_reset(void)
     volatile uint32_t *mode  = (volatile uint32_t *)(MT6897_TOPRGU_BASE + TOPRGU_WDT_MODE);
     volatile uint32_t *swrst = (volatile uint32_t *)(MT6897_TOPRGU_BASE + TOPRGU_WDT_SWRST);
 
-    /* Keep preloader's known-safe mode pattern (0x2200007d) and trigger swrst */
     *mode = TOPRGU_MODE_KEY | 0x007dU;
     __asm__ volatile("dsb sy; isb");
     *swrst = TOPRGU_SWRST_KEY;
@@ -217,6 +267,22 @@ void fbdiag_main(uint64_t fdt_ptr)
     if (fdt_ptr != 0 && (fdt_ptr & 0x3ULL) == 0) {
         (void)fdt_mini_parse((const void *)(uintptr_t)fdt_ptr, &g_report.fdt);
     }
+
+#ifdef FBDIAG_QEMU_PL011
+    /* Exercise real GICv3 driver against QEMU virt emulated GICv3 */
+    struct mt6897_gicv3_info ginfo;
+    if (mt6897_gicd_init(QEMU_VIRT_GICD_BASE, 10000U, &ginfo) == 0 &&
+        mt6897_gicr_wake_cpu(QEMU_VIRT_GICR_BASE, 0U, 10000U) == 0) {
+        g_report.qemu_gic_ok = 1U;
+        g_report.qemu_gic_irqs = ginfo.max_irqs;
+    }
+
+    /* Exercise real ARMv8 Generic Timer (20 ms delay measured via cntpct_el0) */
+    uint64_t t0 = mt6897_timer_ticks();
+    mt6897_delay_us(20000ULL);
+    uint64_t t1 = mt6897_timer_ticks();
+    g_report.qemu_timer_us = mt6897_timer_ticks_to_us(t1 - t0, g_report.cntfrq);
+#endif
 
 #ifdef FBDIAG_PROBE_GICR
     g_report.gicr_probed = 1U;
@@ -255,6 +321,14 @@ void fbdiag_main(uint64_t fdt_ptr)
     }
 
 #ifdef FBDIAG_QEMU_PL011
+    /* Render to emulated 640x360 framebuffer and save via ARM64 semihosting */
+    struct fb_console qfb;
+    if (fb_console_init(&qfb, g_qemu_fb, QEMU_FB_W, QEMU_FB_H, QEMU_FB_W * 4U, 2U) == 0) {
+        fb_console_clear(&qfb);
+        fb_console_puts(&qfb, g_report.text);
+        qemu_dump_fb_semihost("/tmp/fbdiag-screen.raw", g_qemu_fb, sizeof(g_qemu_fb));
+    }
+
     qemu_uart_puts(g_report.text);
     (void)psci_call(PSCI_SYSTEM_OFF, 0, 0, 0);
 #else

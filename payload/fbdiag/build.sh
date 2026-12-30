@@ -28,8 +28,13 @@ clang $CFLAGS -c "$DIR/fdt_mini.c" -o "$OUT/fdt_mini.o"
 clang $CFLAGS -c "$DIR/fb_console.c" -o "$OUT/fb_console.o"
 clang $CFLAGS -c "$ROOT/drivers/mt6897_timer.c" -o "$OUT/mt6897_timer.o"
 
-ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" \
-    "$OUT/start.o" "$OUT/fbdiag.o" "$OUT/fdt_mini.o" "$OUT/fb_console.o" "$OUT/mt6897_timer.o"
+OBJS="$OUT/start.o $OUT/fbdiag.o $OUT/fdt_mini.o $OUT/fb_console.o $OUT/mt6897_timer.o"
+if [ "$QEMU_MODE" -eq 1 ]; then
+    clang $CFLAGS -c "$ROOT/drivers/mt6897_gicv3.c" -o "$OUT/mt6897_gicv3.o"
+    OBJS="$OBJS $OUT/mt6897_gicv3.o"
+fi
+
+ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" $OBJS
 llvm-objcopy -O binary "$OUT/fbdiag.elf" "$OUT/$IMG_NAME"
 
 # Sanity-check ARM64 Linux Image magic ("ARMd" at offset 56)
