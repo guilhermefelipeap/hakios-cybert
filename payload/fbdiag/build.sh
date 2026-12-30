@@ -33,9 +33,6 @@ OBJS="$OUT/start.o $OUT/fbdiag.o $OUT/fdt_mini.o $OUT/fb_console.o $OUT/mt6897_t
 if [ "$QEMU_MODE" -eq 1 ]; then
     clang $CFLAGS -c "$ROOT/drivers/mt6897_gicv3.c" -o "$OUT/mt6897_gicv3.o"
     OBJS="$OBJS $OUT/mt6897_gicv3.o"
-else
-    clang $CFLAGS -c "$ROOT/drivers/mt6897_ovl.c" -o "$OUT/mt6897_ovl.o"
-    OBJS="$OBJS $OUT/mt6897_ovl.o"
 fi
 
 ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" $OBJS

@@ -160,6 +160,40 @@ static void test_fdt_mini(void)
     /* Reject bad magic */
     blob[0] = 0x00;
     assert(fdt_mini_parse(blob, &s) == -1);
+
+    /* Test MediaTek LK /chosen/atag,videolfb-fb_base_{l,h} fallback */
+    memset(&b, 0, sizeof(b));
+    begin_node(&b, "");
+    begin_node(&b, "chosen");
+    uint8_t fblo[4], fbhi[4], vram[4];
+    put_be32(fblo, 0x7e000000u);
+    put_be32(fbhi, 0x00000001u);
+    put_be32(vram, 0x01800000u);
+    emit_prop(&b, "atag,videolfb-fb_base_l", fblo, 4);
+    emit_prop(&b, "atag,videolfb-fb_base_h", fbhi, 4);
+    emit_prop(&b, "atag,videolfb-vramSize", vram, 4);
+    end_node(&b);
+    end_node(&b);
+    emit_u32(&b, 9U);
+
+    memset(blob, 0, sizeof(blob));
+    off_struct = 40U;
+    off_strings = off_struct + (uint32_t)b.slen;
+    total = off_strings + (uint32_t)b.strlen_used;
+    put_be32(blob + 0, FDT_MAGIC);
+    put_be32(blob + 4, total);
+    put_be32(blob + 8, off_struct);
+    put_be32(blob + 12, off_strings);
+    put_be32(blob + 20, 17U);
+    put_be32(blob + 36, (uint32_t)b.slen);
+    memcpy(blob + off_struct, b.sbuf, b.slen);
+    memcpy(blob + off_strings, b.strbuf, b.strlen_used);
+
+    assert(fdt_mini_parse(blob, &s) == 0);
+    assert(s.fb.found == 1);
+    assert(s.fb.base == 0x17e000000ULL);
+    assert(s.fb.size == 0x01800000ULL);
+    assert(s.fb.width == 1220U && s.fb.height == 2712U);
 }
 
 static void test_fb_console(void)

@@ -22,8 +22,6 @@
 #include "../../drivers/mt6897_timer.h"
 #ifdef FBDIAG_QEMU_PL011
 #include "../../drivers/mt6897_gicv3.h"
-#else
-#include "../../drivers/mt6897_ovl.h"
 #endif
 
 #define PSCI_SYSTEM_RESET       0x84000009ULL
@@ -311,20 +309,7 @@ void fbdiag_main(uint64_t fdt_ptr)
     g_report.gicr_typer = 0ULL;
 #endif
 
-    /* Probe DISP_OVL0 (0x14402000) for active LK framebuffer if FDT has none */
-#ifndef FBDIAG_QEMU_PL011
-    if (!g_report.fdt.fb.found) {
-        uint64_t ovl_pa = mt6897_ovl_read_fb_addr(&mt6897_ovl0_default_layout);
-        uint32_t ow = CYBERT_PANEL_WIDTH, oh = CYBERT_PANEL_HEIGHT;
-        (void)mt6897_ovl_read_l0_size(&mt6897_ovl0_default_layout, &ow, &oh);
-        if (ovl_pa >= 0x40000000ULL && ovl_pa < 0x340000000ULL) {
-            g_report.ovl_fb_pa = ovl_pa;
-            g_report.ovl_w = ow;
-            g_report.ovl_h = oh;
-        }
-    }
-#endif
-
+    /* Format report (pure RAM + FDT, zero risky MMIO reads) */
     format_report(&g_report);
 
     /* Mirror report to FDT-discovered pstore/ramoops, or confirmed live PA on cybert */
@@ -347,35 +332,23 @@ void fbdiag_main(uint64_t fdt_ptr)
         clean_dcache_range(dst, sizeof(g_report.text));
     }
 
-    /* Render report to FDT-discovered or DISP_OVL0-discovered framebuffer */
-    uint64_t draw_pa = 0ULL;
-    uint32_t draw_w = 0U, draw_h = 0U, draw_stride = 0U;
+    /* Render report to FDT-discovered framebuffer (simple-framebuffer or atag,videolfb) */
     if (g_report.fdt.fb.found && g_report.fdt.fb.base != 0) {
-        draw_pa = g_report.fdt.fb.base;
-        draw_w = g_report.fdt.fb.width;
-        draw_h = g_report.fdt.fb.height;
-        draw_stride = g_report.fdt.fb.stride;
-    } else if (g_report.ovl_fb_pa != 0ULL) {
-        draw_pa = g_report.ovl_fb_pa;
-        draw_w = g_report.ovl_w;
-        draw_h = g_report.ovl_h;
-        draw_stride = draw_w * 4U;
-    }
-    if (draw_pa != 0ULL && draw_w > 0U && draw_h > 0U) {
         struct fb_console fb;
-        uint32_t scale = (draw_w >= 1000U) ? 3U : 2U;
-        if (fb_console_init(&fb, (void *)(uintptr_t)draw_pa,
-                            draw_w, draw_h, draw_stride, scale) == 0) {
+        uint32_t scale = (g_report.fdt.fb.width >= 1000U) ? 3U : 2U;
+        if (fb_console_init(&fb, (void *)(uintptr_t)g_report.fdt.fb.base,
+                            g_report.fdt.fb.width, g_report.fdt.fb.height,
+                            g_report.fdt.fb.stride, scale) == 0) {
             fb_console_clear(&fb);
             fb_console_puts(&fb, g_report.text);
-            clean_dcache_range((void *)(uintptr_t)draw_pa,
-                               (size_t)draw_stride * draw_h);
+            clean_dcache_range((void *)(uintptr_t)g_report.fdt.fb.base,
+                               (size_t)g_report.fdt.fb.stride * g_report.fdt.fb.height);
         }
     }
 
 #ifndef FBDIAG_QEMU_PL011
-    /* Hold 20 seconds on real hardware so the owner can read the screen clearly */
-    mt6897_delay_us(20000000ULL);
+    /* Hold 15 seconds on real hardware so the owner can read the screen clearly */
+    mt6897_delay_us(15000000ULL);
 #endif
 
 #ifdef FBDIAG_QEMU_PL011

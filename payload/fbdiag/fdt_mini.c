@@ -137,6 +137,7 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
     uint32_t cur_has_reg = 0;
     uint32_t cur_fb_w = 0, cur_fb_h = 0, cur_fb_stride = 0;
     uint32_t cur_is_fb = 0, cur_is_pstore = 0;
+    uint32_t mtk_fb_lo = 0, mtk_fb_hi = 0, mtk_fb_vram = 0, mtk_fb_seen = 0;
 
     while (p + 4 <= end) {
         uint32_t tok = be32(p);
@@ -241,6 +242,13 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
                 for (size_t i = 0; i < n; i++)
                     out->bootargs[i] = (char)val[i];
                 out->bootargs[n] = '\0';
+            } else if (kind == NODE_CHOSEN && str_eq(pname, "atag,videolfb-fb_base_l") && plen == 4) {
+                mtk_fb_lo = be32(val);
+                mtk_fb_seen = 1;
+            } else if (kind == NODE_CHOSEN && str_eq(pname, "atag,videolfb-fb_base_h") && plen == 4) {
+                mtk_fb_hi = be32(val);
+            } else if (kind == NODE_CHOSEN && str_eq(pname, "atag,videolfb-vramSize") && plen == 4) {
+                mtk_fb_vram = be32(val);
             } else if (kind == NODE_MEMORY && str_eq(pname, "reg") && !out->memory.found) {
                 uint64_t rb = 0, rs = 0;
                 if (read_reg_pair(val, plen, pac, psc, &rb, &rs) == 0 && rs > 0) {
@@ -267,6 +275,16 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
         } else {
             break;
         }
+    }
+
+    /* Fall back to MediaTek LK /chosen/atag,videolfb-fb_base_{l,h} if no simple-framebuffer */
+    if (!out->fb.found && mtk_fb_seen && (mtk_fb_lo != 0u || mtk_fb_hi != 0u)) {
+        out->fb.base = ((uint64_t)mtk_fb_hi << 32) | (uint64_t)mtk_fb_lo;
+        out->fb.size = mtk_fb_vram ? (uint64_t)mtk_fb_vram : (1220ULL * 2712ULL * 4ULL);
+        out->fb.width = 1220u;
+        out->fb.height = 2712u;
+        out->fb.stride = 1220u * 4u;
+        out->fb.found = 1;
     }
 
     return 0;
