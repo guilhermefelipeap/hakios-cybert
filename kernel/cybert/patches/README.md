@@ -26,7 +26,7 @@ via `loader/mt6897/` (Mini-UEFI PE32+ host + `XNULOADER v3`, no EDK2 required):
 5. **`bsd/dev/board/drivers.c` (`cybert_mt6897_probe`)**
    - Runs only when `board->name == "cybert"`.
    - Probes via `ml_io_map`:
-     - **UFS 4.0** (`0x112b0000`, `VER=0x0400`, `CAP=0x55c7051f`): `MTK_SIP_UFS_CONTROL (0xC2000276)` (`va09=0, clk=0, rst=0`) + `HCE=1` + `DME_SET(0x155E, 0)` + `DME_LINKSTARTUP (0x16)` (`err=0, DP=1, UTRLRDY=1`) + JEDEC `NOP OUT -> NOP IN (0x20)` + `Query fDeviceInit (flag=0)` + Unit-Attention clear `TUR` → native 32-slot **`ufshc_probe=1`, `ufshc_switch_in(true)=0`, 20 KB GPT (`sig=[EFI PART]`, `nparts=128`), `boot_a=64 MB [ANDROID!]`, `boot_b=64 MB`, 4 MB sequential DMA read (`rc=0`)**; zero writes
+     - **UFS 4.0** (`0x112b0000`, `VER=0x0400`, `CAP=0x55c7051f`): `MTK_SIP_UFS_CONTROL (0xC2000276)` (`va09=0, clk=0, rst=0`) + `HCE=1` + `DME_SET(0x155E, 0)` + `DME_LINKSTARTUP (0x16)` (`err=0, DP=1, UTRLRDY=1`) + JEDEC `NOP OUT -> NOP IN (0x20)` + `Query fDeviceInit (flag=0)` + Unit-Attention clear `TUR` → native 32-slot **`ufshc_probe=1`, `ufshc_switch_in(true)=0`, all 128 GPT entries (`boot_a=64M [ANDROID!]`, `boot_b=64M`, `super=15744M`, `userdata=225847M`), 4 MB sequential DMA read (`rc=0`, 6.93 s via `ufshc_read_spin(5000 us)`)**; zero writes
      - **GPIO** (`0x10005000`, Goodix GT9916S `IRQ 9`, `RST 60`, `VDD 183`, SPI2 pinmux `GPIO 11..14 func 1`)
      - **SPI2** (`0x11012000`, `mediatek,mt6985-spi`, FIFO xfer `rc=0`)
      - **SPMI-PMIF** (`0x1cc04000`, SWINF2 `0x880`, **`opc=3` `PMIF_CMD_EXT_REG_LONG`**): full bus scan verified live (`SID 4 = MT6363 0x6340`, `SID 5 = MT6368 0x6830`, `SID 6/7/8 = 0x1511`, `SID 9 = MT6685 0x8530`)
