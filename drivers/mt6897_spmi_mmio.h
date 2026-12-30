@@ -19,9 +19,11 @@
 
 #define MT6897_SPMI_PMIF_BASE   0x1cc04000u
 
-/* SPMI-PMIF opcodes (MediaTek PMIF SWINF_ACC) */
-#define PMIF_CMD_EXT_READL      0x00u
-#define PMIF_CMD_EXT_WRITEL     0x01u
+/* SPMI-PMIF opcodes (MediaTek PMIF SWINF_ACC; verified live on Edge 60 Pro MT6897:
+ * opc=3 = PMIF_CMD_EXT_REG_LONG -> MT6363 SWCID=0x6340, MT6368 SWCID=0x6830;
+ * bit 29 selects read=0 vs write=1) */
+#define PMIF_CMD_EXT_READL      0x03u
+#define PMIF_CMD_EXT_WRITEL     0x03u
 
 /* SWINF_STA state bits (MediaTek PMIF family) */
 #define PMIF_SWINF_FSM_MASK     0x07u
