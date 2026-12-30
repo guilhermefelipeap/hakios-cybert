@@ -224,6 +224,7 @@ static efi_status shim_con_output_string(efi_text_output *self, const char16 *st
             buf[n] = '\0';
             if (g_cfg.fb && str_has_substr(buf, "returned")) {
                 fb_console_fill_rect(g_cfg.fb, 0U, 140U, g_cfg.fb->width, 2360U, g_cfg.fb->bg_color);
+                g_cfg.fb->scale = 3U;
                 g_cfg.fb->cursor_x = g_cfg.fb->margin_x;
                 g_cfg.fb->cursor_y = 200U;
             }
