@@ -80,9 +80,12 @@ dtbo.img from the owner's exact A171VVH.36-27 firmware
 (kept local, never published): 12 DT overlays. Both panels
 present (csot,nt37706 and tm,vtd6126a), so multi-source is
 confirmed in the exact build; the unit's variant still
-needs the live device tree. Touch buses: Goodix GT9916S on
-SPI (goodix_ts_spi), FocalTech on I2C. Goodix fingerprint
-present in the overlays.
+needs the live device tree. Touch buses in `fragment@78`:
+BOTH `goodix,gt9916S` (`goodix_ts_spi@0`, CS 0) and
+`focaltech,fts` (`focaltech@1`, CS 1) sit on the same SPI
+controller (corrected 2026-12-29 from direct `dtbo.img`
+parse). Goodix fingerprint (`goodix,goodix-fp`) is present
+in `fragment@56`/`fragment@57`.
 
 Backlight in the exact build is mediatek,disp-conn-leds /
 mtk_leds with max/min-brightness (no longer a "soft"
