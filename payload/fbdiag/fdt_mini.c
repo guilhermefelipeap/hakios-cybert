@@ -277,14 +277,30 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
         }
     }
 
-    /* Fall back to MediaTek LK /chosen/atag,videolfb-fb_base_{l,h} if no simple-framebuffer */
+    /* Fall back to MediaTek LK /chosen/atag,videolfb-fb_base_{l,h} if no simple-framebuffer.
+     * Validate strictly inside MT6897 DRAM [0x40000000, 0x340000000) to avoid aborts. */
     if (!out->fb.found && mtk_fb_seen && (mtk_fb_lo != 0u || mtk_fb_hi != 0u)) {
-        out->fb.base = ((uint64_t)mtk_fb_hi << 32) | (uint64_t)mtk_fb_lo;
-        out->fb.size = mtk_fb_vram ? (uint64_t)mtk_fb_vram : (1220ULL * 2712ULL * 4ULL);
-        out->fb.width = 1220u;
-        out->fb.height = 2712u;
-        out->fb.stride = 1220u * 4u;
-        out->fb.found = 1;
+        uint64_t pa = ((uint64_t)mtk_fb_hi << 32) | (uint64_t)mtk_fb_lo;
+        if (pa < 0x40000000ULL || pa >= 0x340000000ULL) {
+            /* Try byte-swapped LE32 encoding if LK stored little-endian u32 */
+            uint32_t le_lo = ((mtk_fb_lo & 0xffu) << 24) | ((mtk_fb_lo & 0xff00u) << 8) |
+                             ((mtk_fb_lo & 0xff0000u) >> 8) | ((mtk_fb_lo & 0xff000000u) >> 24);
+            uint32_t le_hi = ((mtk_fb_hi & 0xffu) << 24) | ((mtk_fb_hi & 0xff00u) << 8) |
+                             ((mtk_fb_hi & 0xff0000u) >> 8) | ((mtk_fb_hi & 0xff000000u) >> 24);
+            uint64_t pa_le = ((uint64_t)le_hi << 32) | (uint64_t)le_lo;
+            if (pa_le >= 0x40000000ULL && pa_le < 0x340000000ULL)
+                pa = pa_le;
+            else
+                pa = 0ULL;
+        }
+        if (pa != 0ULL) {
+            out->fb.base = pa;
+            out->fb.size = mtk_fb_vram ? (uint64_t)mtk_fb_vram : (1220ULL * 2712ULL * 4ULL);
+            out->fb.width = 1220u;
+            out->fb.height = 2712u;
+            out->fb.stride = 1220u * 4u;
+            out->fb.found = 1;
+        }
     }
 
     return 0;

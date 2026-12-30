@@ -29,6 +29,21 @@ _start:
     /* Preserve FDT pointer passed by LK / QEMU in x0 */
     mov     x19, x0
 
+    /* Install fail-safe exception vectors (VBAR_EL1 or VBAR_EL2) so any
+     * unexpected abort triggers PSCI SYSTEM_RESET instead of hanging */
+    adrp    x1, fbdiag_vectors
+    add     x1, x1, :lo12:fbdiag_vectors
+    mrs     x2, CurrentEL
+    lsr     x2, x2, #2
+    cmp     x2, #2
+    b.eq    0f
+    msr     vbar_el1, x1
+    b       10f
+0:
+    msr     vbar_el2, x1
+10:
+    isb
+
     /* Zero .bss */
     adrp    x1, __bss_start
     add     x1, x1, :lo12:__bss_start
@@ -72,3 +87,30 @@ psci_call:
     smc     #0
 #endif
     ret
+
+/* Fail-safe exception handler: immediately invoke PSCI SYSTEM_RESET / OFF */
+fbdiag_abort_reset:
+#ifdef FBDIAG_QEMU_PL011
+    ldr     x0, =0x84000008
+    mov     x1, xzr
+    mov     x2, xzr
+    mov     x3, xzr
+    hvc     #0
+#else
+    ldr     x0, =0x84000009
+    mov     x1, xzr
+    mov     x2, xzr
+    mov     x3, xzr
+    smc     #0
+#endif
+9:
+    wfi
+    b       9b
+
+/* 2 KiB-aligned ARM64 exception vector table (16 entries x 128 bytes) */
+    .balign 2048
+fbdiag_vectors:
+    .rept 16
+    b       fbdiag_abort_reset
+    .space  124, 0
+    .endr
