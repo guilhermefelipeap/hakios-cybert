@@ -1,6 +1,6 @@
 /*
- * Linker script for MT6897 stage-1 chainloader (cybert).
- * Matches vendor_boot.img v4 kernel_addr = 0x40000000, text_offset = 0x0.
+ * Position-independent linker script for MT6897 stage-1 chainloader (cybert).
+ * Linked with -pie so MT6897 GKI LK can load it at ANY physical address.
  */
 
 OUTPUT_FORMAT("elf64-littleaarch64")
@@ -9,7 +9,7 @@ ENTRY(_image_start)
 
 SECTIONS
 {
-    . = 0x40000000;
+    . = 0x0;
     _image_start = .;
 
     .text.boot : {
@@ -24,8 +24,17 @@ SECTIONS
         *(.rodata .rodata.*)
     }
 
+    . = ALIGN(8);
+    __rela_start = .;
+    .rela.dyn : {
+        *(.rela.dyn)
+        *(.rela.*)
+    }
+    __rela_end = .;
+
     .data : ALIGN(16) {
         *(.data .data.*)
+        *(.got .got.*)
     }
 
     . = ALIGN(16);
@@ -49,5 +58,10 @@ SECTIONS
         *(.comment)
         *(.note*)
         *(.eh_frame*)
+        *(.dynamic)
+        *(.dynsym)
+        *(.dynstr)
+        *(.hash)
+        *(.gnu.hash)
     }
 }

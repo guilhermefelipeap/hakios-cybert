@@ -26,6 +26,28 @@ _start:
     msr     daifset, #0xf
     mov     x19, x0                     /* preserve FDT pointer from LK / QEMU */
 
+    /* Self-relocate R_AARCH64_RELATIVE (type 1027) entries for GKI LK load slide */
+    adr     x20, _image_start
+    adrp    x1, __rela_start
+    add     x1, x1, :lo12:__rela_start
+    adrp    x2, __rela_end
+    add     x2, x2, :lo12:__rela_end
+    mov     w5, #1027
+reloc_loop:
+    cmp     x1, x2
+    b.hs    reloc_done
+    ldp     x3, x4, [x1]
+    ldr     x6, [x1, #16]
+    add     x1, x1, #24
+    cmp     w4, w5
+    b.ne    reloc_loop
+    add     x6, x6, x20
+    str     x6, [x20, x3]
+    b       reloc_loop
+reloc_done:
+    dsb     sy
+    isb
+
     /* Install fail-safe VBAR_EL1/EL2 exception vectors */
     adrp    x1, stage1_vectors
     add     x1, x1, :lo12:stage1_vectors

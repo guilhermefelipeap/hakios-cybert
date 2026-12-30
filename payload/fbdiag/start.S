@@ -29,6 +29,29 @@ _start:
     /* Preserve FDT pointer passed by LK / QEMU in x0 */
     mov     x19, x0
 
+    /* Self-relocate R_AARCH64_RELATIVE (type 1027) entries so we run wherever
+     * MT6897 GKI LK loads us (not fixed to 0x40000000). Link base is 0x0. */
+    adr     x20, _image_start           /* x20 = runtime load PA (slide) */
+    adrp    x1, __rela_start
+    add     x1, x1, :lo12:__rela_start
+    adrp    x2, __rela_end
+    add     x2, x2, :lo12:__rela_end
+    mov     w5, #1027                   /* R_AARCH64_RELATIVE */
+reloc_loop:
+    cmp     x1, x2
+    b.hs    reloc_done
+    ldp     x3, x4, [x1]                /* x3 = r_offset, x4 = r_info */
+    ldr     x6, [x1, #16]               /* x6 = r_addend */
+    add     x1, x1, #24
+    cmp     w4, w5
+    b.ne    reloc_loop
+    add     x6, x6, x20
+    str     x6, [x20, x3]
+    b       reloc_loop
+reloc_done:
+    dsb     sy
+    isb
+
     /* Install fail-safe exception vectors (VBAR_EL1 or VBAR_EL2) so any
      * unexpected abort triggers PSCI SYSTEM_RESET instead of hanging */
     adrp    x1, fbdiag_vectors

@@ -20,7 +20,7 @@ if [ "${1:-}" = "--qemu" ]; then
     QEMU_MODE=1
 fi
 
-CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -Werror $EXTRA_FLAGS"
+CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -mstrict-align -fpie -fvisibility=hidden -O2 -Wall -Wextra -Werror $EXTRA_FLAGS"
 
 clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/stage1.c" -o "$OUT/stage1.o"
@@ -34,7 +34,7 @@ if [ "$QEMU_MODE" -eq 1 ]; then
     OBJS="$OBJS $OUT/qemu_stage2_stub.o"
 fi
 
-ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/stage1.elf" $OBJS
+ld.lld -T "$DIR/linker.ld" -pie --no-dynamic-linker --apply-dynamic-relocs -z notext -z norelro -nostdlib -o "$OUT/stage1.elf" $OBJS
 llvm-objcopy -O binary "$OUT/stage1.elf" "$OUT/$IMG_NAME"
 
 MAGIC="$(dd if="$OUT/$IMG_NAME" bs=1 skip=56 count=4 2>/dev/null)"

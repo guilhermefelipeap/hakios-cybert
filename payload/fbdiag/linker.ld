@@ -1,7 +1,7 @@
 /*
- * Linker script for cybert Phase 2 diagnostic payload (fbdiag).
- * Base address matches vendor_boot.img v4 kernel_addr (0x40000000),
- * text_offset = 0x0. Code is compiled PIC/PIE-safe where possible.
+ * Position-independent linker script for cybert Phase 2 diagnostic payload (fbdiag).
+ * Linked with -pie so MT6897 GKI LK can load the Image at ANY physical address.
+ * start.S applies R_AARCH64_RELATIVE entries in .rela.dyn before entering C.
  */
 
 OUTPUT_FORMAT("elf64-littleaarch64")
@@ -10,7 +10,7 @@ ENTRY(_image_start)
 
 SECTIONS
 {
-    . = 0x40000000;
+    . = 0x0;
     _image_start = .;
 
     .text.boot : {
@@ -25,8 +25,17 @@ SECTIONS
         *(.rodata .rodata.*)
     }
 
+    . = ALIGN(8);
+    __rela_start = .;
+    .rela.dyn : {
+        *(.rela.dyn)
+        *(.rela.*)
+    }
+    __rela_end = .;
+
     .data : ALIGN(16) {
         *(.data .data.*)
+        *(.got .got.*)
     }
 
     . = ALIGN(16);
@@ -50,5 +59,10 @@ SECTIONS
         *(.comment)
         *(.note*)
         *(.eh_frame*)
+        *(.dynamic)
+        *(.dynsym)
+        *(.dynstr)
+        *(.hash)
+        *(.gnu.hash)
     }
 }

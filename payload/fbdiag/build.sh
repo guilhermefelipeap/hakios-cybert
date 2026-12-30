@@ -26,7 +26,7 @@ elif [ "${1:-}" = "--timer-only" ]; then
     TIMER_ONLY=1
 fi
 
-CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -Werror $EXTRA_FLAGS"
+CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -mstrict-align -fpie -fvisibility=hidden -O2 -Wall -Wextra -Werror $EXTRA_FLAGS"
 
 clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/fbdiag.c" -o "$OUT/fbdiag.o"
@@ -40,7 +40,7 @@ if [ "$QEMU_MODE" -eq 1 ]; then
     OBJS="$OBJS $OUT/mt6897_gicv3.o"
 fi
 
-ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" $OBJS
+ld.lld -T "$DIR/linker.ld" -pie --no-dynamic-linker --apply-dynamic-relocs -z notext -z norelro -nostdlib -o "$OUT/fbdiag.elf" $OBJS
 llvm-objcopy -O binary "$OUT/fbdiag.elf" "$OUT/$IMG_NAME"
 
 # Sanity-check ARM64 Linux Image magic ("ARMd" at offset 56)
