@@ -26,6 +26,12 @@
 		type = "soft";
 	};
 
+	// Confirmed live on physical Edge 60 Pro via bare-metal fbdiag (2026-12-30):
+	// framebuffer PA = 0xfd91f000 (1220x2712, stride 1248*4 = 4992 B, 32-bit).
+	loader {
+		fb-base = <0xfd91f000>;
+	};
+
 	// Safety lock: prevents HakiOS ./bench from ever flashing a non-cybert phone.
 	// Start with 1 core on first XNU bring-up, then expand to 8 cores.
 	boot {

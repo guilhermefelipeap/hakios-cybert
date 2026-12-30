@@ -21,6 +21,12 @@
 #include "../../drivers/mt6897_toprgu.h"
 #include "../../drivers/mt6897_psci.h"
 #include "../../drivers/mt6897_timer.h"
+#ifdef STAGE1_EMBEDDED_EFI
+#include "pe_loader.h"
+#include "uefi_shim.h"
+extern const uint8_t embedded_efi_start[];
+extern const uint8_t embedded_efi_end[];
+#endif
 
 /* Confirmed MT6897 MMIO addresses (boards/cybert/soc.dtsi) */
 #define MT6897_GICD_TYPER_PA  0x0c400004ULL
@@ -224,17 +230,22 @@ void stage1_main(uint64_t fdt_ptr)
     g_handoff.uefi_fd_pa = (uint64_t)(uintptr_t)qemu_stage2_fvh;
     g_handoff.uefi_fd_size = (uint64_t)(uintptr_t)(qemu_stage2_fvh_end - qemu_stage2_fvh);
 #else
-    /* Real Edge 60 Pro (MT6897) Phase 3A hardware bring-up on live framebuffer */
+    /* Real Edge 60 Pro (MT6897) Phase 3A/3B hardware bring-up on live framebuffer */
     struct fb_console fb;
     int have_fb = 0;
+#ifdef STAGE1_EMBEDDED_EFI
+    uint32_t fb_scale = 2U; /* fits full 52-col HakiOS XNULOADER v3 banner cleanly */
+#else
+    uint32_t fb_scale = 4U;
+#endif
     if (g_handoff.fb.phys_base != 0ULL &&
         fb_console_init(&fb, (void *)(uintptr_t)g_handoff.fb.phys_base,
                         g_handoff.fb.width, g_handoff.fb.height,
-                        g_handoff.fb.stride_bytes, 4U) == 0) {
+                        g_handoff.fb.stride_bytes, fb_scale) == 0) {
         have_fb = 1;
-        fb_console_fill_rect(&fb, 0U, 140U, fb.width, 1560U, fb.bg_color);
+        fb_console_fill_rect(&fb, 0U, 140U, fb.width, 1800U, fb.bg_color);
         fb_console_fill_rect(&fb, fb.margin_x, 165U,
-                             fb.width - 2U * fb.margin_x, 16U, fb.fg_color);
+                             fb.width - 2U * fb.margin_x, 12U, fb.fg_color);
         fb_console_puts(&fb, "HAKIOS CYBERT STAGE1 V3\n");
     }
 
@@ -273,6 +284,35 @@ void stage1_main(uint64_t fdt_ptr)
         fb_put_hex64(&fb, ufs_cap);
         fb_console_puts(&fb, "\nCYB1 HANDOFF READY\n");
         __asm__ volatile("dsb sy" ::: "memory");
+    }
+#endif
+
+#ifdef STAGE1_EMBEDDED_EFI
+    /* Load and execute embedded PE32+ UEFI application (e.g. HakiOS XNULOADER v3) */
+    {
+        size_t efi_len = (size_t)(embedded_efi_end - embedded_efi_start);
+        struct pe_loaded_image loaded;
+        uint64_t load_pa = 0x50000000ULL;
+        if (pe_load_aarch64(embedded_efi_start, efi_len, load_pa, &loaded) == 0) {
+            struct cybert_uefi_cfg ucfg;
+            ucfg.handoff = &g_handoff;
+#ifdef STAGE1_QEMU_PL011
+            ucfg.fb = NULL;
+            ucfg.uart_puts = uart_puts;
+            ucfg.alloc_base = 0x52000000ULL;
+            ucfg.alloc_limit = 0x5e000000ULL;
+            ucfg.max_stall_us = 500000ULL; /* 0.5 s hold in QEMU CI */
+            ucfg.use_hvc_psci = 1;
+#else
+            ucfg.fb = have_fb ? &fb : NULL;
+            ucfg.uart_puts = NULL;
+            ucfg.alloc_base = 0x52000000ULL;
+            ucfg.alloc_limit = 0x90000000ULL;
+            ucfg.max_stall_us = 25000000ULL; /* 25 s hold on phone then auto-return */
+            ucfg.use_hvc_psci = 0;
+#endif
+            (void)cybert_uefi_run_efi(&ucfg, loaded.image_base, loaded.entry_point);
+        }
     }
 #endif
 
