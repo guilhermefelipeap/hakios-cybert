@@ -33,6 +33,8 @@
 #endif
 #define MT6897_GICR_TYPER_OFF   0x0008ULL
 #define MT6897_TOPRGU_BASE      0x1c00a000ULL
+#define CYBERT_LIVE_RAMOOPS_PA  0x48090000ULL
+#define CYBERT_LIVE_RAMOOPS_SZ  0x000e0000ULL
 #define TOPRGU_WDT_MODE         0x0000ULL
 #define TOPRGU_WDT_SWRST        0x0014ULL
 #define TOPRGU_MODE_KEY         0x22000000U
@@ -298,9 +300,21 @@ void fbdiag_main(uint64_t fdt_ptr)
 
     format_report(&g_report);
 
-    /* Mirror report to FDT-discovered pstore/ramoops if present */
+    /* Mirror report to FDT-discovered pstore/ramoops, or confirmed live PA on cybert */
+    uint64_t log_pa = 0ULL;
+    uint64_t log_sz = 0ULL;
     if (g_report.fdt.pstore.found && g_report.fdt.pstore.size >= sizeof(g_report.text)) {
-        char *dst = (char *)(uintptr_t)g_report.fdt.pstore.base;
+        log_pa = g_report.fdt.pstore.base;
+        log_sz = g_report.fdt.pstore.size;
+    }
+#ifndef FBDIAG_QEMU_PL011
+    else {
+        log_pa = CYBERT_LIVE_RAMOOPS_PA;
+        log_sz = CYBERT_LIVE_RAMOOPS_SZ;
+    }
+#endif
+    if (log_pa != 0ULL && log_sz >= sizeof(g_report.text)) {
+        char *dst = (char *)(uintptr_t)log_pa;
         for (size_t i = 0; i < sizeof(g_report.text); i++)
             dst[i] = g_report.text[i];
         clean_dcache_range(dst, sizeof(g_report.text));

@@ -8,7 +8,7 @@
 | Bootloader / temporary boot | Confirmed on-device (2026-12-30, zero writes): `product=cybert`, `securestate=flashing_unlocked`, `current-slot=b`, `fastboot boot` returns `command is not implemented!` -> `boot_a` is the safe secondary entry slot; `fbdiag` and `stage1` verified in QEMU AArch64 CI |
 | UEFI / loader | HakiOS and Scion open loaders build locally; `loader/mt6897/` stage-1 chainloader + `CYB1` handoff contract verified in QEMU AArch64 CI; Mu-Silicium MT6897 UEFI FD pending |
 | XNU on device | Not attempted |
-| Touch / display | Not started |
+| Touch / display | Physical unit confirmed on-device (2026-12-30, read-only `adb`): **Goodix GT9916S** (`goodix_brl_u_mmi`, `spi2` CS0) + **CSOT NT37706** `1220x2712`; live `ramoops` confirmed at `0x48090000` (`0xe0000`); drivers cross-compiled & mock-tested off-device |
 | UFS / dual boot | Not started |
 | Mali-G615 Metal | Not started |
 

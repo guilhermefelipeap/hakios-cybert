@@ -129,3 +129,23 @@ read-only 2026-12-29; file stays local) additionally confirms:
 - `lk.img` string audit (read-only) shows active `ramoops`/`pstore`/`mrdump`
   and `AVB`/`vbmeta` handling, confirming LK injects crash/log regions into
   the live FDT and checks AVB footers on `boot_a`.
+
+## Confirmed on the physical phone (2026-12-30, read-only `adb`)
+
+Verified directly on the owner's unlocked `XT2507-1 RETBR` (`PVT`,
+`A171VVH.36-27`, `ro.boot.slot_suffix=_b`, `ro.boot.verifiedbootstate=orange`,
+`ro.boot.flash.locked=0`):
+
+- **Physical touch IC (settles multi-source)**: `goodix_ts` (`/dev/input/event10`,
+  module `goodix_brl_u_mmi` = **Goodix GT9916S Berlin-D** on `spi_mt65xx` `spi2` CS0),
+  pairing with the **CSOT NT37706** `1220x2712` video-mode pOLED panel.
+- **Live `ramoops` physical layout** (from `/proc/cmdline`):
+  - `ramoops.mem_address = 0x48090000`
+  - `ramoops.mem_size = 0xe0000` (896 KiB)
+  - `ramoops.pmsg_size = 0x80000` (512 KiB)
+  - `ramoops.console_size = 0x40000` (256 KiB)
+  - `console = ttynull` (production UART silent)
+- **Additional live modules/inputs confirmed**: `goodix_fp` (`gf-keys`, `spi1`),
+  `mtk-pmic-keys` (`MT6363`), `mtk-kpd`, `gpio-keys`, `snd_soc_tfa9864`,
+  `mt6897-mt6368` audio codec, `mali_kbase_mt6897_r44`, `wlan_drv_gen4m_6897`,
+  `bt_drv_6897`.

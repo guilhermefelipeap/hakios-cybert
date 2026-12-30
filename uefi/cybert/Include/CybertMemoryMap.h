@@ -18,9 +18,11 @@
 #define CYBERT_DRAM_BASE            0x40000000ULL
 #define CYBERT_DRAM_SIZE_12GB       0x300000000ULL
 
-/* LK load addresses from vendor_boot.img v4 */
+/* LK load addresses from vendor_boot.img v4 & live /proc/cmdline (2026-12-30) */
 #define CYBERT_LK_KERNEL_PA         0x40000000ULL
 #define CYBERT_LK_DTB_PA            0x47c80000ULL
+#define CYBERT_RAMOOPS_PA           0x48090000ULL
+#define CYBERT_RAMOOPS_SIZE         0x000e0000ULL /* 896 KiB (pmsg 512K + console 256K) */
 #define CYBERT_LK_RAMDISK_PA        0x66f00000ULL
 
 /* SoC I/O window (boards/cybert/soc.dtsi) */
