@@ -23,4 +23,6 @@ clang -Wall -Wextra -o /tmp/t_gpt tests/test_gpt.c cybert_gpt.c && /tmp/t_gpt
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_goodix_spi tests/test_goodix_spi.c cybert_goodix_spi.c mt6897_spi_mmio.c && /tmp/t_goodix_spi
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_pmic_mmio tests/test_pmic_mmio.c mt6897_pmic_mmio.c mt6897_spmi_mmio.c && /tmp/t_pmic_mmio
 clang -Wall -Wextra -DMT6897_PSCI_MOCK=1 -o /tmp/t_psci tests/test_psci.c mt6897_psci.c && /tmp/t_psci
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_lvts tests/test_lvts.c mt6897_lvts.c && /tmp/t_lvts
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_mali_csf tests/test_mali_csf.c mt6897_mali_csf.c && /tmp/t_mali_csf
 echo "ALL DRIVER MODEL AND MMIO TESTS PASSED"

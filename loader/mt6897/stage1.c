@@ -36,6 +36,10 @@
 
 extern void stage1_secondary_entry(void);
 extern void stage1_jump_uefi(uint64_t entry_pa, uint64_t handoff_pa);
+#ifdef STAGE1_QEMU_PL011
+extern const uint8_t qemu_stage2_fvh[];
+extern const uint8_t qemu_stage2_fvh_end[];
+#endif
 
 /* Written by secondary cores in start.S via stlr */
 volatile uint32_t g_secondary_online[8];
@@ -106,6 +110,20 @@ static uint32_t qemu_smp_bringup_4cores(void)
     }
     return online;
 }
+
+void qemu_stage2_c_entry(const struct cybert_handoff *h)
+{
+    if (h && h->magic == CYBERT_HANDOFF_MAGIC && h->dram_base == CYBERT_KERNEL_LOAD_PA) {
+        uart_puts("STAGE2_UEFI_HANDOFF_OK MAGIC=");
+        uart_put_hex64(h->magic);
+        uart_puts("\n");
+    } else {
+        uart_puts("STAGE2_UEFI_HANDOFF_FAIL\n");
+    }
+    mt6897_psci_system_off(MT6897_PSCI_HVC);
+    for (;;)
+        __asm__ volatile("wfi");
+}
 #endif
 
 void stage1_main(uint64_t fdt_ptr)
@@ -161,6 +179,10 @@ void stage1_main(uint64_t fdt_ptr)
     uart_puts(" DRAM_SIZE=");
     uart_put_hex64(g_handoff.dram_size);
     uart_puts("\nSTAGE1 HANDOFF READY\n");
+
+    /* Attach embedded _FVH stage-2 stub to prove stage1_jump_uefi() in QEMU CI */
+    g_handoff.uefi_fd_pa = (uint64_t)(uintptr_t)qemu_stage2_fvh;
+    g_handoff.uefi_fd_size = (uint64_t)(uintptr_t)(qemu_stage2_fvh_end - qemu_stage2_fvh);
 #endif
 
     if (g_handoff.uefi_fd_pa != 0ULL &&

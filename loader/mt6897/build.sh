@@ -27,8 +27,13 @@ clang $CFLAGS -c "$ROOT/payload/fbdiag/fdt_mini.c" -o "$OUT/fdt_mini.o"
 clang $CFLAGS -c "$ROOT/drivers/mt6897_toprgu.c" -o "$OUT/mt6897_toprgu.o"
 clang $CFLAGS -c "$ROOT/drivers/mt6897_psci.c" -o "$OUT/mt6897_psci.o"
 
-ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/stage1.elf" \
-    "$OUT/start.o" "$OUT/stage1.o" "$OUT/fdt_mini.o" "$OUT/mt6897_toprgu.o" "$OUT/mt6897_psci.o"
+OBJS="$OUT/start.o $OUT/stage1.o $OUT/fdt_mini.o $OUT/mt6897_toprgu.o $OUT/mt6897_psci.o"
+if [ "$QEMU_MODE" -eq 1 ]; then
+    clang $CFLAGS -c "$DIR/qemu_stage2_stub.S" -o "$OUT/qemu_stage2_stub.o"
+    OBJS="$OBJS $OUT/qemu_stage2_stub.o"
+fi
+
+ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/stage1.elf" $OBJS
 llvm-objcopy -O binary "$OUT/stage1.elf" "$OUT/$IMG_NAME"
 
 MAGIC="$(dd if="$OUT/$IMG_NAME" bs=1 skip=56 count=4 2>/dev/null)"
