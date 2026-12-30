@@ -16,4 +16,6 @@ clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_spmi_mmio tests/test_spmi_mmi
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_gicv3_mmio tests/test_gicv3_mmio.c mt6897_gicv3.c && /tmp/t_gicv3_mmio
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_ufshci_mmio tests/test_ufshci_ro_mmio.c mt6897_ufshci_ro.c && /tmp/t_ufshci_mmio
 clang -Wall -Wextra -DMT6897_TIMER_MOCK=1 -o /tmp/t_timer tests/test_timer.c mt6897_timer.c && /tmp/t_timer
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_ovl_mmio tests/test_ovl_mmio.c mt6897_ovl.c && /tmp/t_ovl_mmio
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -DMT6897_TIMER_MOCK=1 -o /tmp/t_touch_bringup tests/test_touch_bringup.c cybert_touch_bringup.c mt6897_gpio_mmio.c mt6897_timer.c && /tmp/t_touch_bringup
 echo "ALL DRIVER MODEL AND MMIO TESTS PASSED"

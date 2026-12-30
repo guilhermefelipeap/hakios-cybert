@@ -29,6 +29,8 @@ jobs:
           clang $CFLAGS -c drivers/mt6897_gicv3.c -o /tmp/mt6897_gicv3.o
           clang $CFLAGS -c drivers/mt6897_ufshci_ro.c -o /tmp/mt6897_ufshci_ro.o
           clang $CFLAGS -c drivers/mt6897_timer.c -o /tmp/mt6897_timer.o
+          clang $CFLAGS -c drivers/mt6897_ovl.c -o /tmp/mt6897_ovl.o
+          clang $CFLAGS -c drivers/cybert_touch_bringup.c -o /tmp/cybert_touch_bringup.o
 
       - name: Run fbdiag host unit tests (fdt_mini + fb_console + boot v4/AVB)
         run: |
