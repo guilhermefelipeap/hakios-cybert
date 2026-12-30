@@ -28,7 +28,9 @@
 #define PSCI_SYSTEM_OFF         0x84000008ULL
 
 /* MT6897 SoC addresses from boards/cybert/soc.dtsi & docs/LOADER-STUDY.md */
+#ifndef MT6897_GICR_BASE
 #define MT6897_GICR_BASE        0x0c440000ULL
+#endif
 #define MT6897_GICR_TYPER_OFF   0x0008ULL
 #define MT6897_TOPRGU_BASE      0x1c00a000ULL
 #define TOPRGU_WDT_MODE         0x0000ULL
@@ -242,6 +244,7 @@ static void format_report(struct fbdiag_report *r)
     p = append_str(r->text, cap, p, "\nFBDIAG DONE\n");
 }
 
+#ifndef FBDIAG_QEMU_PL011
 static void toprgu_fallback_reset(void)
 {
     volatile uint32_t *mode  = (volatile uint32_t *)(MT6897_TOPRGU_BASE + TOPRGU_WDT_MODE);
@@ -252,6 +255,7 @@ static void toprgu_fallback_reset(void)
     *swrst = TOPRGU_SWRST_KEY;
     __asm__ volatile("dsb sy; isb");
 }
+#endif
 
 void fbdiag_main(uint64_t fdt_ptr)
 {
