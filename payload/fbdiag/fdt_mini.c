@@ -295,10 +295,11 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
         }
         if (pa != 0ULL) {
             out->fb.base = pa;
-            out->fb.size = mtk_fb_vram ? (uint64_t)mtk_fb_vram : (1220ULL * 2712ULL * 4ULL);
+            out->fb.size = mtk_fb_vram ? (uint64_t)mtk_fb_vram : (1248ULL * 2712ULL * 4ULL);
             out->fb.width = 1220u;
             out->fb.height = 2712u;
-            out->fb.stride = 1220u * 4u;
+            /* MediaTek LK MTK_FB_ALIGNMENT = 32 px -> ALIGN_TO(1220, 32) = 1248 */
+            out->fb.stride = 1248u * 4u;
             out->fb.found = 1;
         }
     }

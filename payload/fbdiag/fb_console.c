@@ -84,36 +84,62 @@ int fb_console_init(struct fb_console *fb, void *base, uint32_t width,
     fb->height = height;
     fb->stride_px = stride_bytes / 4U;
     fb->scale = scale ? scale : 1U;
-    fb->fg_color = 0x00e6ffe6U; /* soft green on dark background */
-    fb->bg_color = 0x000a0e14U;
-    fb->cursor_x = 16U;
-    fb->cursor_y = 16U;
+    fb->fg_color = 0xff00ff44U; /* opaque bright green (XRGB8888 & ARGB8888) */
+    fb->bg_color = 0xff081838U; /* opaque dark navy */
+    fb->margin_x = (width >= 1000U) ? 64U : 16U;
+    fb->margin_y = (height >= 1000U) ? 220U : 16U;
+    fb->cursor_x = fb->margin_x;
+    fb->cursor_y = fb->margin_y;
     return 0;
+}
+
+void fb_console_fill_rect(struct fb_console *fb, uint32_t x, uint32_t y,
+                          uint32_t w, uint32_t h, uint32_t color)
+{
+    if (!fb || !fb->pixels || x >= fb->width || y >= fb->height)
+        return;
+    uint32_t x_end = (x + w > fb->width) ? fb->width : (x + w);
+    uint32_t y_end = (y + h > fb->height) ? fb->height : (y + h);
+    uint64_t pair = ((uint64_t)color << 32) | (uint64_t)color;
+
+    for (uint32_t row_y = y; row_y < y_end; row_y++) {
+        uint32_t *row = fb->pixels + (size_t)row_y * fb->stride_px;
+        uint32_t col_x = x;
+        if ((col_x & 1U) && col_x < x_end) {
+            row[col_x++] = color;
+        }
+        uint64_t *row64 = (uint64_t *)(row + col_x);
+        uint32_t pairs = (x_end - col_x) / 2U;
+        for (uint32_t i = 0; i < pairs; i++) {
+            row64[i] = pair;
+        }
+        col_x += pairs * 2U;
+        if (col_x < x_end) {
+            row[col_x] = color;
+        }
+    }
 }
 
 void fb_console_clear(struct fb_console *fb)
 {
     if (!fb || !fb->pixels)
         return;
-    for (uint32_t y = 0; y < fb->height; y++) {
-        uint32_t *row = fb->pixels + (size_t)y * fb->stride_px;
-        for (uint32_t x = 0; x < fb->width; x++)
-            row[x] = fb->bg_color;
-    }
-    fb->cursor_x = 16U;
-    fb->cursor_y = 16U;
+    fb_console_fill_rect(fb, 0U, 0U, fb->width, fb->height, fb->bg_color);
+    fb->cursor_x = fb->margin_x;
+    fb->cursor_y = fb->margin_y;
 }
 
 static void draw_char(struct fb_console *fb, char c)
 {
     uint32_t adv = 8U * fb->scale;
+    uint32_t right_limit = (fb->width > fb->margin_x) ? (fb->width - fb->margin_x) : fb->width;
     if (c == '\n') {
-        fb->cursor_x = 16U;
+        fb->cursor_x = fb->margin_x;
         fb->cursor_y += adv + (2U * fb->scale);
         return;
     }
-    if (fb->cursor_x + adv > fb->width) {
-        fb->cursor_x = 16U;
+    if (fb->cursor_x + adv > right_limit) {
+        fb->cursor_x = fb->margin_x;
         fb->cursor_y += adv + (2U * fb->scale);
     }
     if (fb->cursor_y + adv > fb->height)

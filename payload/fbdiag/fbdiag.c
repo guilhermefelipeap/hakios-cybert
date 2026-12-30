@@ -36,8 +36,10 @@
 #define CYBERT_LIVE_RAMOOPS_PA  0x48090000ULL
 #define CYBERT_LIVE_RAMOOPS_SZ  0x000e0000ULL
 #define TOPRGU_WDT_MODE         0x0000ULL
+#define TOPRGU_WDT_RESTART      0x0008ULL
 #define TOPRGU_WDT_SWRST        0x0014ULL
 #define TOPRGU_MODE_KEY         0x22000000U
+#define TOPRGU_RESTART_KEY      0x1971U
 #define TOPRGU_SWRST_KEY        0x1209U
 
 #ifdef FBDIAG_QEMU_PL011
@@ -204,7 +206,24 @@ static void format_report(struct fbdiag_report *r)
     const size_t cap = sizeof(r->text);
 
     p = append_str(r->text, cap, p, "HakiOS cybert fbdiag v2\n");
-    p = append_str(r->text, cap, p, "EL=");
+    if (r->fdt.fb.found) {
+        p = append_str(r->text, cap, p, "FB=");
+        p = append_hex64(r->text, cap, p, r->fdt.fb.base);
+        p = append_str(r->text, cap, p, "\n");
+    }
+    p = append_str(r->text, cap, p, "FDT=");
+    p = append_hex64(r->text, cap, p, r->fdt_ptr);
+    p = append_str(r->text, cap, p, " SZ=");
+    p = append_hex64(r->text, cap, p, r->fdt.totalsize);
+    if (r->fdt.memory.found) {
+        p = append_str(r->text, cap, p, "\nMEM=");
+        p = append_hex64(r->text, cap, p, r->fdt.memory.base);
+        p = append_str(r->text, cap, p, "\nLEN=");
+        p = append_hex64(r->text, cap, p, r->fdt.memory.size);
+    }
+    p = append_str(r->text, cap, p, "\nCNTFRQ=");
+    p = append_hex64(r->text, cap, p, r->cntfrq);
+    p = append_str(r->text, cap, p, "\nEL=");
     p = append_hex64(r->text, cap, p, r->current_el);
     p = append_str(r->text, cap, p, " SCTLR=");
     p = append_hex64(r->text, cap, p, r->sctlr);
@@ -212,33 +231,11 @@ static void format_report(struct fbdiag_report *r)
     p = append_hex64(r->text, cap, p, r->mpidr);
     p = append_str(r->text, cap, p, " MIDR=");
     p = append_hex64(r->text, cap, p, r->midr);
-    p = append_str(r->text, cap, p, "\nCNTFRQ=");
-    p = append_hex64(r->text, cap, p, r->cntfrq);
-    p = append_str(r->text, cap, p, "\nFDT=");
-    p = append_hex64(r->text, cap, p, r->fdt_ptr);
-    p = append_str(r->text, cap, p, " VALID=");
-    p = append_hex64(r->text, cap, p, r->fdt.valid);
-    p = append_str(r->text, cap, p, " SIZE=");
-    p = append_hex64(r->text, cap, p, r->fdt.totalsize);
-    if (r->fdt.memory.found) {
-        p = append_str(r->text, cap, p, "\nMEM=");
-        p = append_hex64(r->text, cap, p, r->fdt.memory.base);
-        p = append_str(r->text, cap, p, " LEN=");
-        p = append_hex64(r->text, cap, p, r->fdt.memory.size);
-    }
     if (r->fdt.pstore.found) {
         p = append_str(r->text, cap, p, "\nPSTORE=");
         p = append_hex64(r->text, cap, p, r->fdt.pstore.base);
         p = append_str(r->text, cap, p, " LEN=");
         p = append_hex64(r->text, cap, p, r->fdt.pstore.size);
-    }
-    if (r->fdt.fb.found) {
-        p = append_str(r->text, cap, p, "\nFB=");
-        p = append_hex64(r->text, cap, p, r->fdt.fb.base);
-        p = append_str(r->text, cap, p, " W=");
-        p = append_hex64(r->text, cap, p, r->fdt.fb.width);
-        p = append_str(r->text, cap, p, " H=");
-        p = append_hex64(r->text, cap, p, r->fdt.fb.height);
     }
     if (r->fdt.bootargs[0]) {
         p = append_str(r->text, cap, p, "\nBOOTARGS=");
@@ -266,6 +263,13 @@ static void format_report(struct fbdiag_report *r)
 }
 
 #ifndef FBDIAG_QEMU_PL011
+static void toprgu_kick(void)
+{
+    volatile uint32_t *rst = (volatile uint32_t *)(MT6897_TOPRGU_BASE + TOPRGU_WDT_RESTART);
+    *rst = TOPRGU_RESTART_KEY;
+    __asm__ volatile("dsb sy; isb");
+}
+
 static void toprgu_fallback_reset(void)
 {
     volatile uint32_t *mode  = (volatile uint32_t *)(MT6897_TOPRGU_BASE + TOPRGU_WDT_MODE);
@@ -344,14 +348,22 @@ void fbdiag_main(uint64_t fdt_ptr)
     /* Render report to FDT-discovered framebuffer (simple-framebuffer or atag,videolfb) */
     if (g_report.fdt.fb.found && g_report.fdt.fb.base != 0) {
         struct fb_console fb;
-        uint32_t scale = (g_report.fdt.fb.width >= 1000U) ? 3U : 2U;
+        uint32_t scale = (g_report.fdt.fb.width >= 1000U) ? 4U : 2U;
         if (fb_console_init(&fb, (void *)(uintptr_t)g_report.fdt.fb.base,
                             g_report.fdt.fb.width, g_report.fdt.fb.height,
                             g_report.fdt.fb.stride, scale) == 0) {
-            fb_console_clear(&fb);
+            if (fb.height >= 1500U) {
+                /* Fast partial panel clear around console region (y=140..1700) */
+                fb_console_fill_rect(&fb, 0U, 140U, fb.width, 1560U, fb.bg_color);
+                fb_console_fill_rect(&fb, fb.margin_x, 165U,
+                                     fb.width - 2U * fb.margin_x, 16U, fb.fg_color);
+            } else {
+                fb_console_clear(&fb);
+            }
             fb_console_puts(&fb, g_report.text);
             clean_dcache_range((void *)(uintptr_t)g_report.fdt.fb.base,
-                               (size_t)g_report.fdt.fb.stride * g_report.fdt.fb.height,
+                               (size_t)g_report.fdt.fb.stride *
+                               ((fb.height >= 1700U) ? 1700U : fb.height),
                                g_report.sctlr);
         }
     }
@@ -362,8 +374,11 @@ void fbdiag_main(uint64_t fdt_ptr)
     /* Path B isolation test: zero external writes, 5 s timer hold + PSCI reset */
     mt6897_delay_us(5000000ULL);
 #else
-    /* Hold 15 seconds on real hardware so the owner can read the screen clearly */
-    mt6897_delay_us(15000000ULL);
+    /* Hold 20 seconds on real hardware (kicking TOPRGU every 2 s) so owner can read */
+    for (int sec2 = 0; sec2 < 10; sec2++) {
+        toprgu_kick();
+        mt6897_delay_us(2000000ULL);
+    }
 #endif
 #endif
 

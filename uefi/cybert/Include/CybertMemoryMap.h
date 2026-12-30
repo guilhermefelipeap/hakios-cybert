@@ -57,9 +57,16 @@
 #define CYBERT_SPMI_PMIF_BASE       0x1cc04000ULL
 #define CYBERT_SYSTIMER_BASE        0x1cc10000ULL
 
-/* Display panel geometry */
+/* Display panel geometry & live framebuffer (confirmed on physical cybert 2026-12-30) */
+#define CYBERT_FB_PA                0xfd91f000ULL
+#define CYBERT_FB_SIZE              0x00d00000ULL /* 13 MiB (>= 1248 * 2712 * 4 = 13,538,304 B) */
 #define CYBERT_FB_WIDTH             1220u
 #define CYBERT_FB_HEIGHT            2712u
+#define CYBERT_FB_STRIDE_PX         1248u         /* ALIGN_TO(1220, 32) = MTK_FB_ALIGNMENT */
+#define CYBERT_FB_STRIDE_BYTES      4992u         /* 1248 * 4 */
 #define CYBERT_FB_BPP               4u
+
+/* Live ARMv8 Generic Timer frequency confirmed via CNTFRQ_EL0 on physical cybert */
+#define CYBERT_CNTFRQ_HZ            13000000ULL   /* 0x00c65d40 = 13 MHz */
 
 #endif /* CYBERT_MEMORY_MAP_H */

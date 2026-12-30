@@ -37,8 +37,14 @@ static const struct cybert_mem_region g_cybert_mem_map[] = {
     /* Live ramoops/pstore region confirmed on physical cybert (/proc/cmdline 2026-12-30) */
     { "RAMOOPS_PSTORE",  CYBERT_RAMOOPS_PA,     CYBERT_RAMOOPS_SIZE, CYBERT_MEM_WRITE_BACK },
 
-    /* Main OS DRAM pool (above ramoops 0x48170000; upper 12 GB banks added from live FDT) */
-    { "OS_DRAM_LOW",     0x48200000ULL,         0xB7E00000ULL,       CYBERT_MEM_WRITE_BACK },
+    /* Main OS DRAM below active LK framebuffer (0x48200000 .. 0xfd91f000) */
+    { "OS_DRAM_LOW",     0x48200000ULL,         0xB571F000ULL,       CYBERT_MEM_WRITE_BACK },
+
+    /* Active LK framebuffer confirmed on physical cybert (fbdiag 2026-12-30) */
+    { "LK_FRAMEBUFFER",  CYBERT_FB_PA,          CYBERT_FB_SIZE,      CYBERT_MEM_WRITE_COMBINE },
+
+    /* Upper 9 GiB DRAM bank (12 GiB total: 0x40000000 .. 0x3_4000_0000) */
+    { "OS_DRAM_HIGH",    0x100000000ULL,        0x240000000ULL,      CYBERT_MEM_WRITE_BACK },
 };
 
 const struct cybert_mem_region *cybert_get_memory_map(size_t *out_count)

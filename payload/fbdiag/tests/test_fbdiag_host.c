@@ -193,7 +193,7 @@ static void test_fdt_mini(void)
     assert(s.fb.found == 1);
     assert(s.fb.base == 0x17e000000ULL);
     assert(s.fb.size == 0x01800000ULL);
-    assert(s.fb.width == 1220U && s.fb.height == 2712U);
+    assert(s.fb.width == 1220U && s.fb.height == 2712U && s.fb.stride == 1248U * 4U);
 }
 
 static void test_fb_console(void)

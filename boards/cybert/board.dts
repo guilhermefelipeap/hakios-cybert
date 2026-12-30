@@ -13,9 +13,13 @@
 	// to work on this board. No HakiOS feature driver is MediaTek yet.
 	features = <>;
 
-	// Panel: 1220x2712 pOLED. Confirmed on physical unit (2026-12-30,
-	// read-only adb): CSOT NT37706 + Goodix GT9916S (spi2 CS0, IRQ GPIO 9,
-	// reset GPIO 60, VDD GPIO 183). Live ramoops: 0x48090000 (0xe0000).
+	// Panel: 1220x2712 pOLED (stride 1248 px = 4992 B, 32-bit BGRA/XRGB).
+	// Confirmed on physical unit (2026-12-30, adb + bare-metal fbdiag on boot_a):
+	//   - Panel/Touch: CSOT NT37706 + Goodix GT9916S (spi2 CS0, IRQ 9, RST 60, VDD 183)
+	//   - Framebuffer PA: 0xfd91f000 (stride 4992 B, opaque alpha 0xff)
+	//   - FDT PA: 0x47c80000 | DRAM: 0x40000000..0x340000000 (12 GiB)
+	//   - Boot CPU: EL1, SCTLR=0x30d00800, MPIDR=0x81000000, MIDR=0x411fd461 (Cortex-A510 r1p1)
+	//   - CNTFRQ_EL0: 0x00c65d40 (13 MHz) | ramoops: 0x48090000 (0xe0000)
 	// Backlight: mediatek,disp-conn-leds / mtk_leds in exact-build dtbo;
 	// "soft" remains until its driver lands.
 	backlight {
