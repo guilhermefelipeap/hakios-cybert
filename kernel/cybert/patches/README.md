@@ -29,7 +29,9 @@ via `loader/mt6897/` (Mini-UEFI PE32+ host + `XNULOADER v3`, no EDK2 required):
      - **UFS 4.0** (`0x112b0000`, `VER=0x0400`, `CAP=0x55c7051f`): `MTK_SIP_UFS_CONTROL (0xC2000276)` (`va09=0, clk=0, rst=0`) + `HCE=1` + `DME_SET(0x155E, 0)` + `DME_LINKSTARTUP (0x16)` (`err=0, DP=1, UTRLRDY=1`) + JEDEC `NOP OUT -> NOP IN (0x20)` + `Query fDeviceInit (flag=0)` + Unit-Attention clear `TUR` → native 32-slot **`ufshc_probe=1`, `ufshc_switch_in(true)=0`, 20 KB `ufshc_read(LUN 2, 0)=0`** (`sig=[EFI PART]`, `nparts=128`, `boot_a`, `boot_b`; zero writes)
      - **GPIO** (`0x10005000`, Goodix GT9916S `IRQ 9`, `RST 60`, `VDD 183`, SPI2 pinmux `GPIO 11..14 func 1`)
      - **SPI2** (`0x11012000`, `mediatek,mt6985-spi`, FIFO xfer `rc=0`)
-     - **SPMI-PMIF** (`0x1cc04000`, SWINF2 `0x880`, **`opc=3` `PMIF_CMD_EXT_REG_LONG`**): real chip IDs verified live on **`MT6363` SID 4 (`0x6340`)** and **`MT6368` SID 5 (`0x6830`)** (`rc=0`)
+     - **SPMI-PMIF** (`0x1cc04000`, SWINF2 `0x880`, **`opc=3` `PMIF_CMD_EXT_REG_LONG`**): full bus scan verified live (`SID 4 = MT6363 0x6340`, `SID 5 = MT6368 0x6830`, `SID 6/7/8 = 0x1511`, `SID 9 = MT6685 0x8530`)
+     - **LVTS Thermal** (`0x10315000`, `MSR0..3 = 0x3c3c 0x3c3e 0x3c51 0x3c59`, all 4 die sensors live)
+     - **USB0 / SSUSB** (`0x11201000`, `r00=0x20`, `r04=0xff`, `r10=0x20`, powered and responding read-only)
 
 ## Build & Pack Flow (WSL2 Ubuntu 24.04)
 
