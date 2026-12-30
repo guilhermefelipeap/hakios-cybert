@@ -1,0 +1,22 @@
+## @file
+#  CybertPkg.dec — Mu-Silicium EDK2 package declaration for
+#  Motorola Edge 60 Pro (cybert, MT6897 / Dimensity 8350 Extreme).
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x0001001A
+  PACKAGE_NAME                   = CybertPkg
+  PACKAGE_GUID                   = 9f871cf8-0afe-4523-9cb9-86157691e1a7
+  PACKAGE_VERSION                = 0.1
+
+[Includes]
+  Include
+
+[Guids]
+  gCybertTokenSpaceGuid          = { 0x43594231, 0x6897, 0x2507, { 0x4d, 0x54, 0x4b, 0x63, 0x79, 0x62, 0x72, 0x74 } }
+
+[PcdsFixedAtBuild]
+  gCybertTokenSpaceGuid.PcdCybertFbWidth|1220|UINT32|0x00000001
+  gCybertTokenSpaceGuid.PcdCybertFbHeight|2712|UINT32|0x00000002
+  gCybertTokenSpaceGuid.PcdCybertCoreCount|8|UINT32|0x00000003
+  gCybertTokenSpaceGuid.PcdCybertCoreShift|8|UINT32|0x00000004

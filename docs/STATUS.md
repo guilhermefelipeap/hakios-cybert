@@ -25,8 +25,9 @@
 
 - payload/fbdiag/ -- Phase 2 AArch64 diagnostic payload (QEMU GICv3 + timer + PNG screenshot verified, boot v4 + AVB v1.0 CI artifact)
 - loader/mt6897/ -- MT6897 stage-1 chainloader and `CYB1` UEFI handoff (4-core QEMU SMP PSCI + `_FVH` stage-2 jump verified)
-- uefi/cybert/ -- Mu-Silicium MT6897 UEFI platform memory map and integration notes
-- drivers/ -- 15 real AArch64 freestanding drivers (`TOPRGU`, `GPIO`, `SPMI/RTC`, `GICv3`, `UFSHCI RO`, `Generic Timer`, `DISP_OVL`, `Touch Bring-up`, `SPI FIFO`, `UEFI GPT + darwin write-guard`, `Goodix GT9916S SPI`, `MT6363/68 PMIC`, `PSCI 1.0 SMP`, `LVTS Thermal Guard`, `Mali-G615 CSF Probe`) + 23 host test suites
+- uefi/cybert/ -- Mu-Silicium EDK2 platform package (`CybertPkg.{dec,dsc,fdf}` + `PlatformMemoryMapLib` validated in CI)
+- kernel/cybert/ -- Unified XNU/Darwin `cybert_board_early_init()` + `cybert_defconfig` (integration-tested across all 8 bring-up subsystems in CI)
+- drivers/ -- 15 real AArch64 freestanding drivers + 23 host test suites
 - docs/PHASE2-RUNBOOK.md -- safe owner-executed checklist for first read-only + `fastboot boot` RAM run
 
 Current state: maximum off-device preparation and CI verification complete

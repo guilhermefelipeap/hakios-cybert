@@ -1,0 +1,37 @@
+## @file
+#  CybertPkg.fdf — Mu-Silicium Flash Description for cybert (MT6897).
+#  Produces a 3 MiB UEFI FD at 0x42000000 with standard _FVH header
+#  compatible with loader/mt6897/stage1.c uefi_fd_valid() + stage1_jump_uefi().
+##
+
+[FD.Cybert_UEFI]
+BaseAddress   = 0x42000000|gArmTokenSpaceGuid.PcdFdBaseAddress
+Size          = 0x00300000|gArmTokenSpaceGuid.PcdFdSize
+ErasePolarity = 1
+BlockSize     = 0x00001000
+NumBlocks     = 0x300
+
+0x00000000|0x00300000
+gArmTokenSpaceGuid.PcdFvBaseAddress|gArmTokenSpaceGuid.PcdFvSize
+FV = FVMAIN_COMPACT
+
+[FV.FVMAIN_COMPACT]
+FvAlignment        = 16
+ERASE_POLARITY     = 1
+MEMORY_MAPPED      = TRUE
+STICKY_WRITE       = TRUE
+LOCK_CAP           = TRUE
+LOCK_STATUS        = TRUE
+WRITE_DISABLED_CAP = TRUE
+WRITE_ENABLED_CAP  = TRUE
+WRITE_STATUS       = TRUE
+WRITE_LOCK_CAP     = TRUE
+WRITE_LOCK_STATUS  = TRUE
+READ_DISABLED_CAP  = TRUE
+READ_ENABLED_CAP   = TRUE
+READ_STATUS        = TRUE
+READ_LOCK_CAP      = TRUE
+READ_LOCK_STATUS   = TRUE
+
+# Core PrePi + DXE + SimpleFbDxe + DarwinBoot drivers are linked here
+# when built inside a Mu-Silicium EDK2 workspace.
