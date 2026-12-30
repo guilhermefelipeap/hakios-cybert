@@ -16,6 +16,7 @@ IMG_NAME="stage1.Image"
 BOOT_IMG_NAME="boot_stage1.img"
 QEMU_MODE=0
 EFI_PATH=""
+PAYLOAD_PATH=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --qemu)
@@ -28,6 +29,12 @@ while [ "$#" -gt 0 ]; do
             EFI_PATH="$2"
             EXTRA_FLAGS="$EXTRA_FLAGS -DSTAGE1_EMBEDDED_EFI=1"
             BOOT_IMG_NAME="boot_xnu_loader.img"
+            shift 2
+            ;;
+        --with-payload)
+            PAYLOAD_PATH="$2"
+            EXTRA_FLAGS="$EXTRA_FLAGS -DSTAGE1_EMBEDDED_PAYLOAD=1"
+            BOOT_IMG_NAME="boot_xnu_cybert.img"
             shift 2
             ;;
         *)
@@ -62,6 +69,19 @@ embedded_efi_end:
 EOF
     clang $CFLAGS -c "$OUT/embedded_efi.S" -o "$OUT/embedded_efi.o"
     OBJS="$OBJS $OUT/pe_loader.o $OUT/uefi_shim.o $OUT/embedded_efi.o"
+fi
+if [ -n "$PAYLOAD_PATH" ]; then
+    cat > "$OUT/embedded_payload.S" <<EOF
+    .section .rodata
+    .balign 16
+    .global embedded_payload_start
+    .global embedded_payload_end
+embedded_payload_start:
+    .incbin "$PAYLOAD_PATH"
+embedded_payload_end:
+EOF
+    clang $CFLAGS -c "$OUT/embedded_payload.S" -o "$OUT/embedded_payload.o"
+    OBJS="$OBJS $OUT/embedded_payload.o"
 fi
 if [ "$QEMU_MODE" -eq 1 ]; then
     clang $CFLAGS -c "$DIR/qemu_stage2_stub.S" -o "$OUT/qemu_stage2_stub.o"

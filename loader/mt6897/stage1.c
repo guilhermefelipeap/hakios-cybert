@@ -27,6 +27,11 @@
 extern const uint8_t embedded_efi_start[];
 extern const uint8_t embedded_efi_end[];
 #endif
+#ifdef STAGE1_EMBEDDED_PAYLOAD
+extern const uint8_t embedded_payload_start[];
+extern const uint8_t embedded_payload_end[];
+#define STAGE1_XNUP_PAYLOAD_PA 0xF0000000ULL
+#endif
 
 /* Confirmed MT6897 MMIO addresses (boards/cybert/soc.dtsi) */
 #define MT6897_GICD_TYPER_PA  0x0c400004ULL
@@ -149,6 +154,31 @@ static void fb_put_hex64(struct fb_console *fb, uint64_t v)
         buf[2 + i] = hex[(v >> (60 - i * 4)) & 0xfu];
     buf[18] = '\0';
     fb_console_puts(fb, buf);
+}
+
+void stage1_report_exception(uint64_t esr, uint64_t elr, uint64_t far)
+{
+    if (g_handoff.fb.phys_base != 0ULL) {
+        struct fb_console efb;
+        if (fb_console_init(&efb, (void *)(uintptr_t)g_handoff.fb.phys_base,
+                            g_handoff.fb.width, g_handoff.fb.height,
+                            g_handoff.fb.stride_bytes, 3U) == 0) {
+            efb.fg_color = 0xffffff00U; /* bright yellow on red banner */
+            efb.bg_color = 0xff600000U;
+            fb_console_fill_rect(&efb, 0U, 1950U, efb.width, 320U, efb.bg_color);
+            efb.cursor_x = 64U;
+            efb.cursor_y = 1980U;
+            fb_console_puts(&efb, "STAGE1 EXCEPTION\nESR=");
+            fb_put_hex64(&efb, esr);
+            fb_console_puts(&efb, "\nELR=");
+            fb_put_hex64(&efb, elr);
+            fb_console_puts(&efb, "\nFAR=");
+            fb_put_hex64(&efb, far);
+            fb_console_puts(&efb, "\n");
+            __asm__ volatile("dsb sy" ::: "memory");
+        }
+    }
+    mt6897_delay_us(45000000ULL);
 }
 
 static uint32_t mt6897_smp_probe_8cores(void)
@@ -287,6 +317,28 @@ void stage1_main(uint64_t fdt_ptr)
     }
 #endif
 
+#ifdef STAGE1_EMBEDDED_PAYLOAD
+    /* Copy embedded XNUP payload (kernel + boot-args) to 0xF0000000 before entering UEFI */
+    {
+        size_t plen = (size_t)(embedded_payload_end - embedded_payload_start);
+        uint64_t *dst64 = (uint64_t *)(uintptr_t)STAGE1_XNUP_PAYLOAD_PA;
+        const uint64_t *src64 = (const uint64_t *)embedded_payload_start;
+        size_t words = plen / 8u;
+        for (size_t i = 0; i < words; i++) {
+            dst64[i] = src64[i];
+#ifndef STAGE1_QEMU_PL011
+            if ((i & 0x1ffffu) == 0u)
+                mt6897_toprgu_kick(MT6897_TOPRGU_BASE);
+#endif
+        }
+        uint8_t *dst8 = (uint8_t *)(uintptr_t)(STAGE1_XNUP_PAYLOAD_PA + words * 8u);
+        const uint8_t *src8 = embedded_payload_start + words * 8u;
+        for (size_t i = words * 8u; i < plen; i++)
+            dst8[i - words * 8u] = src8[i - words * 8u];
+        __asm__ volatile("dsb sy; isb" ::: "memory");
+    }
+#endif
+
 #ifdef STAGE1_EMBEDDED_EFI
     /* Load and execute embedded PE32+ UEFI application (e.g. HakiOS XNULOADER v3) */
     {
@@ -310,6 +362,13 @@ void stage1_main(uint64_t fdt_ptr)
             ucfg.alloc_limit = 0x90000000ULL;
             ucfg.max_stall_us = 25000000ULL; /* 25 s hold on phone then auto-return */
             ucfg.use_hvc_psci = 0;
+#ifdef STAGE1_EMBEDDED_PAYLOAD
+            /* XNULOADER scans ~44 MB of uncached DRAM before jumping to XNU;
+             * disable the 30 s TOPRGU watchdog so it doesn't cut off kernel load. */
+            mt6897_toprgu_disable(MT6897_TOPRGU_BASE);
+#else
+            mt6897_toprgu_kick(MT6897_TOPRGU_BASE);
+#endif
 #endif
             (void)cybert_uefi_run_efi(&ucfg, loaded.image_base, loaded.entry_point);
         }

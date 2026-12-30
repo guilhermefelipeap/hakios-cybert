@@ -56,6 +56,16 @@ reloc_done:
     cmp     x2, #2
     b.eq    0f
     msr     vbar_el1, x1
+    /* Enable L1 instruction cache (SCTLR_EL1.I, bit 12) for fast memcpy loops */
+    ic      iallu
+    dsb     sy
+    isb
+    mrs     x3, sctlr_el1
+    orr     x3, x3, #(1 << 12)
+    msr     sctlr_el1, x3
+    /* Enable FP/SIMD at EL1/EL0 (CPACR_EL1.FPEN = 0b11) — required by XNU */
+    mov     x3, #(3 << 20)
+    msr     cpacr_el1, x3
     b       10f
 0:
     msr     vbar_el2, x1
@@ -139,6 +149,13 @@ stage1_abort_reset:
     mov     x3, xzr
     hvc     #0
 #else
+    mrs     x0, esr_el1
+    mrs     x1, elr_el1
+    mrs     x2, far_el1
+    adrp    x3, __stack_top
+    add     x3, x3, :lo12:__stack_top
+    mov     sp, x3
+    bl      stage1_report_exception
     ldr     x0, =0x84000009
     mov     x1, xzr
     mov     x2, xzr

@@ -194,11 +194,25 @@ static void shim_reset_now(void)
         __asm__ volatile("wfi");
 }
 
+static int str_has_substr(const char *hay, const char *needle)
+{
+    for (size_t i = 0; hay[i]; i++) {
+        size_t j = 0;
+        while (needle[j] && hay[i + j] == needle[j])
+            j++;
+        if (!needle[j])
+            return 1;
+    }
+    return 0;
+}
+
 static efi_status shim_con_output_string(efi_text_output *self, const char16 *str)
 {
     (void)self;
     if (!str)
         return EFI_INVALID_PARAMETER;
+    if (!g_cfg.use_hvc_psci)
+        mt6897_toprgu_kick(MT6897_TOPRGU_BASE);
     char buf[128];
     size_t n = 0;
     while (*str) {
@@ -208,6 +222,11 @@ static efi_status shim_con_output_string(efi_text_output *self, const char16 *st
         buf[n++] = (ch < 128u) ? (char)ch : '?';
         if (n == sizeof(buf) - 1u) {
             buf[n] = '\0';
+            if (g_cfg.fb && str_has_substr(buf, "returned")) {
+                fb_console_fill_rect(g_cfg.fb, 0U, 140U, g_cfg.fb->width, 2360U, g_cfg.fb->bg_color);
+                g_cfg.fb->cursor_x = g_cfg.fb->margin_x;
+                g_cfg.fb->cursor_y = 200U;
+            }
             if (g_cfg.uart_puts)
                 g_cfg.uart_puts(buf);
             if (g_cfg.fb)
@@ -217,6 +236,11 @@ static efi_status shim_con_output_string(efi_text_output *self, const char16 *st
     }
     if (n > 0) {
         buf[n] = '\0';
+        if (g_cfg.fb && str_has_substr(buf, "returned")) {
+            fb_console_fill_rect(g_cfg.fb, 0U, 140U, g_cfg.fb->width, 2360U, g_cfg.fb->bg_color);
+            g_cfg.fb->cursor_x = g_cfg.fb->margin_x;
+            g_cfg.fb->cursor_y = 200U;
+        }
         if (g_cfg.uart_puts)
             g_cfg.uart_puts(buf);
         if (g_cfg.fb)
@@ -303,15 +327,15 @@ static efi_status shim_get_memory_map(uint64_t *size, void *map, uint64_t *key,
     if (desc_ver)
         *desc_ver = 1u;
 
-    efi_memory_descriptor descs[4];
+    efi_memory_descriptor descs[6];
     unsigned count = 0;
 
     uint64_t dram_base = g_cfg.handoff->dram_base ? g_cfg.handoff->dram_base : 0x40000000ULL;
     uint64_t dram_size = g_cfg.handoff->dram_size ? g_cfg.handoff->dram_size : 0x20000000ULL;
     uint64_t dram_end = dram_base + dram_size;
 
-    /* Reserve loader/FDT/ramoops below 0x49000000 */
-    uint64_t usable_start = dram_base + 0x09000000ULL;
+    /* Reserve stage1/FDT/ramoops/EFI shim below 0x58000000 */
+    uint64_t usable_start = dram_base + 0x18000000ULL;
     if (usable_start > dram_end)
         usable_start = dram_base;
 
@@ -322,30 +346,46 @@ static efi_status shim_get_memory_map(uint64_t *size, void *map, uint64_t *key,
         };
     }
 
+    /* Reserve XNUP payload window [0xF0000000, 0xF4000000) and active FB */
+    uint64_t payload_base = 0xF0000000ULL;
+    uint64_t payload_end  = 0xF4000000ULL;
     uint64_t fb_base = g_cfg.handoff->fb.phys_base;
     uint64_t fb_size = g_cfg.handoff->fb.size ? ((g_cfg.handoff->fb.size + 0xfffULL) & ~0xfffULL) : 0x00d00000ULL;
+    uint64_t fb_end  = fb_base + fb_size;
 
-    if (fb_base >= usable_start && fb_base + fb_size <= dram_end) {
-        if (fb_base > usable_start) {
+    uint64_t cur = usable_start;
+    if (payload_base >= cur && payload_end <= dram_end) {
+        if (payload_base > cur) {
             descs[count++] = (efi_memory_descriptor){
-                EFI_CONVENTIONAL_MEM, 0, usable_start, usable_start,
-                (fb_base - usable_start) / 4096ULL, EFI_MEMORY_WB
+                EFI_CONVENTIONAL_MEM, 0, cur, cur,
+                (payload_base - cur) / 4096ULL, EFI_MEMORY_WB
+            };
+        }
+        descs[count++] = (efi_memory_descriptor){
+            EFI_RESERVED_MEM, 0, payload_base, payload_base,
+            (payload_end - payload_base) / 4096ULL, EFI_MEMORY_WB
+        };
+        cur = payload_end;
+    }
+
+    if (fb_base >= cur && fb_end <= dram_end) {
+        if (fb_base > cur) {
+            descs[count++] = (efi_memory_descriptor){
+                EFI_CONVENTIONAL_MEM, 0, cur, cur,
+                (fb_base - cur) / 4096ULL, EFI_MEMORY_WB
             };
         }
         descs[count++] = (efi_memory_descriptor){
             EFI_RESERVED_MEM, 0, fb_base, fb_base,
-            fb_size / 4096ULL, EFI_MEMORY_WC
+            (fb_end - fb_base) / 4096ULL, EFI_MEMORY_WC
         };
-        if (fb_base + fb_size < dram_end) {
-            descs[count++] = (efi_memory_descriptor){
-                EFI_CONVENTIONAL_MEM, 0, fb_base + fb_size, fb_base + fb_size,
-                (dram_end - (fb_base + fb_size)) / 4096ULL, EFI_MEMORY_WB
-            };
-        }
-    } else if (dram_end > usable_start) {
+        cur = fb_end;
+    }
+
+    if (dram_end > cur) {
         descs[count++] = (efi_memory_descriptor){
-            EFI_CONVENTIONAL_MEM, 0, usable_start, usable_start,
-            (dram_end - usable_start) / 4096ULL, EFI_MEMORY_WB
+            EFI_CONVENTIONAL_MEM, 0, cur, cur,
+            (dram_end - cur) / 4096ULL, EFI_MEMORY_WB
         };
     }
 
@@ -374,6 +414,10 @@ static efi_status shim_get_memory_map(uint64_t *size, void *map, uint64_t *key,
 static efi_status shim_exit_boot_services(efi_handle image, uint64_t map_key)
 {
     (void)image; (void)map_key;
+    if (!g_cfg.use_hvc_psci) {
+        /* Brief pause so owner can read the loader's kernel/DT/jumping lines */
+        mt6897_delay_us(5000000ULL);
+    }
     return EFI_SUCCESS;
 }
 
@@ -461,6 +505,10 @@ static efi_status shim_get_time(void *t, void *caps)
 static void shim_reset_system(int type, efi_status status, uint64_t size, void *data)
 {
     (void)type; (void)status; (void)size; (void)data;
+    if (!g_cfg.use_hvc_psci) {
+        /* Hold XNU's last screen for 45 s so the owner can read/photograph it */
+        mt6897_delay_us(45000000ULL);
+    }
     shim_reset_now();
 }
 
