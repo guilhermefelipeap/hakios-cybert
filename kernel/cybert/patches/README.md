@@ -21,7 +21,7 @@ via `loader/mt6897/` (Mini-UEFI PE32+ host + `XNULOADER v3`, no EDK2 required):
 
 4. **`osfmk/arm64/psci_smp.c` (pure `cntpct_el0` secondary wait)**
    - Replace `delay_for_interval(1, NSEC_PER_MSEC)` inside `psci_smp_start_cpu()` with a pure `cntpct_el0` busy-wait loop (with `FlushPoC_DcacheRegion` fault polling).
-   - Fixes the MT6897 early timer-unmask deadlock when booting secondary cores: **`cpus=2` (`cpu=1 RUNNING OK!`)** and **`cpus=8` (`cpu=1..6 RUNNING OK!` across both Cortex-A510 & Cortex-A715 clusters; `cpu=7` registered)**.
+   - Fixes the MT6897 early timer-unmask deadlock when booting secondary cores: **`CYBERT SMP READY: 8/8 (RRRRRRRR)`** across all 4× Cortex-A510 & 4× Cortex-A715 cores!
 
 5. **`bsd/dev/board/drivers.c` (`cybert_mt6897_probe`)**
    - Runs only when `board->name == "cybert"`.
