@@ -7,7 +7,8 @@ set -eu
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/../.." && pwd)"
-OUT="$DIR/build"
+cd "$DIR"
+OUT="build"
 mkdir -p "$OUT"
 
 EXTRA_FLAGS=""
