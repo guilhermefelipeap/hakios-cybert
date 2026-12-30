@@ -7,6 +7,7 @@
 set -eu
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$DIR/../.." && pwd)"
 OUT="$DIR/build"
 mkdir -p "$OUT"
 
@@ -25,9 +26,10 @@ clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/fbdiag.c" -o "$OUT/fbdiag.o"
 clang $CFLAGS -c "$DIR/fdt_mini.c" -o "$OUT/fdt_mini.o"
 clang $CFLAGS -c "$DIR/fb_console.c" -o "$OUT/fb_console.o"
+clang $CFLAGS -c "$ROOT/drivers/mt6897_timer.c" -o "$OUT/mt6897_timer.o"
 
 ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/fbdiag.elf" \
-    "$OUT/start.o" "$OUT/fbdiag.o" "$OUT/fdt_mini.o" "$OUT/fb_console.o"
+    "$OUT/start.o" "$OUT/fbdiag.o" "$OUT/fdt_mini.o" "$OUT/fb_console.o" "$OUT/mt6897_timer.o"
 llvm-objcopy -O binary "$OUT/fbdiag.elf" "$OUT/$IMG_NAME"
 
 # Sanity-check ARM64 Linux Image magic ("ARMd" at offset 56)
@@ -40,7 +42,8 @@ fi
 if [ "$QEMU_MODE" -eq 0 ]; then
     gzip -9 -c "$OUT/$IMG_NAME" > "$OUT/Image.gz"
     python3 "$DIR/pack_boot_v4.py" --kernel "$OUT/Image.gz" --out "$OUT/boot_fbdiag.img"
-    ls -lh "$OUT/Image" "$OUT/Image.gz" "$OUT/boot_fbdiag.img"
+    python3 "$DIR/avb_footer.py" --in "$OUT/boot_fbdiag.img" --out "$OUT/boot_fbdiag_avb.img"
+    ls -lh "$OUT/Image" "$OUT/Image.gz" "$OUT/boot_fbdiag.img" "$OUT/boot_fbdiag_avb.img"
 else
     ls -lh "$OUT/$IMG_NAME"
 fi

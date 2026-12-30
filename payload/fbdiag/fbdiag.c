@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include "fdt_mini.h"
 #include "fb_console.h"
+#include "../../drivers/mt6897_timer.h"
 
 #define PSCI_SYSTEM_RESET       0x84000009ULL
 #define PSCI_SYSTEM_OFF         0x84000008ULL
@@ -246,6 +247,10 @@ void fbdiag_main(uint64_t fdt_ptr)
             fb_console_puts(&fb, g_report.text);
             clean_dcache_range((void *)(uintptr_t)g_report.fdt.fb.base,
                                (size_t)g_report.fdt.fb.stride * g_report.fdt.fb.height);
+#ifndef FBDIAG_QEMU_PL011
+            /* Hold diagnostic screen visible for 5 s before auto-returning to Android */
+            mt6897_delay_us(5000000ULL);
+#endif
         }
     }
 
