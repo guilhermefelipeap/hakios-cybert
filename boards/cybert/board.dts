@@ -22,6 +22,14 @@
 		type = "soft";
 	};
 
+	// Safety lock: prevents HakiOS ./bench from ever flashing a non-cybert phone.
+	// Start with 1 core on first XNU bring-up, then expand to 8 cores.
+	boot {
+		fastboot-product = "cybert";
+		cpus = <1>;
+		bootargs = "debug=0x14e", "serial=3";
+	};
+
 	// Wiring map: docs/CYBERT-WIRING.md (charger MT6375, PMIC
 	// MT6368, connsys MT6685, audio TFA98xx, NFC NXP/ST).
 	// TODO from live device tree: buttons, rtc, exact panel/touch

@@ -1,0 +1,56 @@
+# Root Makefile for hakios-cybert (off-device build, tests, verification, QEMU).
+# Run in Linux / WSL2 with clang, lld, llvm, python3, qemu-system-aarch64.
+
+.PHONY: all test build verify qemu clean
+
+all: test build verify qemu
+
+test:
+	sh drivers/tests/run-all.sh
+	clang -Wall -Wextra -Werror -DMT6897_MMIO_MOCK=1 -DMT6897_TIMER_MOCK=1 \
+		-o /tmp/t_board_init \
+		kernel/cybert/tests/test_board_init.c \
+		kernel/cybert/cybert_board_init.c \
+		uefi/cybert/Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c \
+		drivers/mt6897_toprgu.c \
+		drivers/mt6897_gicv3.c \
+		drivers/mt6897_timer.c \
+		drivers/mt6897_lvts.c \
+		drivers/mt6897_ovl.c \
+		drivers/mt6897_spmi_mmio.c \
+		drivers/mt6897_pmic_mmio.c \
+		drivers/mt6897_ufshci_ro.c \
+		drivers/mt6897_mali_csf.c
+	/tmp/t_board_init
+	clang -Wall -Wextra -Werror -o /tmp/t_fbdiag \
+		payload/fbdiag/tests/test_fbdiag_host.c \
+		payload/fbdiag/fdt_mini.c \
+		payload/fbdiag/fb_console.c
+	/tmp/t_fbdiag
+	python3 payload/fbdiag/tests/test_avb_footer.py
+
+build:
+	sh payload/fbdiag/build.sh
+	sh payload/fbdiag/build.sh --qemu
+	sh loader/mt6897/build.sh
+	sh loader/mt6897/build.sh --qemu
+
+verify: build
+	python3 tools/verify_boot_image.py payload/fbdiag/build/boot_fbdiag.img
+	python3 tools/verify_boot_image.py --require-avb payload/fbdiag/build/boot_fbdiag_avb.img
+	python3 tools/verify_boot_image.py loader/mt6897/build/boot_stage1.img
+
+qemu: build
+	timeout 20 qemu-system-aarch64 \
+		-machine virt,gic-version=3 -cpu cortex-a76 -m 512M \
+		-nographic -no-reboot \
+		-semihosting-config enable=on,target=native \
+		-kernel payload/fbdiag/build/Image.qemu \
+		-append "cybert_make_qemu=1"
+	timeout 20 qemu-system-aarch64 \
+		-machine virt,gic-version=3 -cpu cortex-a76 -smp 4 -m 512M \
+		-nographic -no-reboot \
+		-kernel loader/mt6897/build/stage1.qemu
+
+clean:
+	rm -rf payload/fbdiag/build loader/mt6897/build

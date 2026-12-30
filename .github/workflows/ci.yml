@@ -22,7 +22,7 @@ jobs:
 
       - name: Cross-compile real MT6897 MMIO drivers for AArch64
         run: |
-          CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -mgeneral-regs-only -O2 -Wall -Wextra"
+          CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -mgeneral-regs-only -O2 -Wall -Wextra -Werror"
           clang $CFLAGS -c drivers/mt6897_toprgu.c -o /tmp/mt6897_toprgu.o
           clang $CFLAGS -c drivers/mt6897_gpio_mmio.c -o /tmp/mt6897_gpio_mmio.o
           clang $CFLAGS -c drivers/mt6897_spmi_mmio.c -o /tmp/mt6897_spmi_mmio.o
@@ -71,6 +71,8 @@ jobs:
       - name: Build Phase 2 fbdiag device image and boot v4 package
         run: |
           sh payload/fbdiag/build.sh
+          python3 tools/verify_boot_image.py payload/fbdiag/build/boot_fbdiag.img
+          python3 tools/verify_boot_image.py --require-avb payload/fbdiag/build/boot_fbdiag_avb.img
           (cd payload/fbdiag/build && sha256sum Image Image.gz boot_fbdiag.img boot_fbdiag_avb.img > SHA256SUMS)
           cat payload/fbdiag/build/SHA256SUMS
 
@@ -117,6 +119,7 @@ jobs:
       - name: Build and boot MT6897 stage-1 chainloader (4-core SMP) in QEMU AArch64 virt
         run: |
           sh loader/mt6897/build.sh
+          python3 tools/verify_boot_image.py loader/mt6897/build/boot_stage1.img
           sh loader/mt6897/build.sh --qemu
           timeout 20 qemu-system-aarch64 \
             -machine virt,gic-version=3 -cpu cortex-a76 -smp 4 -m 512M \

@@ -20,7 +20,7 @@ if [ "${1:-}" = "--qemu" ]; then
     QEMU_MODE=1
 fi
 
-CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra $EXTRA_FLAGS"
+CFLAGS="--target=aarch64-none-elf -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -O2 -Wall -Wextra -Werror $EXTRA_FLAGS"
 
 clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/stage1.c" -o "$OUT/stage1.o"
