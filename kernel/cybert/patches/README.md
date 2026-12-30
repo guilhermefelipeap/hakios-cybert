@@ -19,7 +19,11 @@ via `loader/mt6897/` (Mini-UEFI PE32+ host + `XNULOADER v3`, no EDK2 required):
    - On `source == PLAT_ERR_SRC_ASYNC`, absorb a single spurious bootloader-pending
      SError on first interrupt unmask; panic with `esr`, `far`, and `pc` if a second occurs.
 
-4. **`bsd/dev/board/drivers.c` (`cybert_mt6897_probe`)**
+4. **`osfmk/arm64/psci_smp.c` (pure `cntpct_el0` secondary wait)**
+   - Replace `delay_for_interval(1, NSEC_PER_MSEC)` inside `psci_smp_start_cpu()` with a pure `cntpct_el0` busy-wait loop (with `FlushPoC_DcacheRegion` fault polling).
+   - Fixes the MT6897 early timer-unmask deadlock when booting secondary cores: **`cpus=2` (`cpu=1 RUNNING OK!`)** and **`cpus=8` (`cpu=1..6 RUNNING OK!` across both Cortex-A510 & Cortex-A715 clusters; `cpu=7` registered)**.
+
+5. **`bsd/dev/board/drivers.c` (`cybert_mt6897_probe`)**
    - Runs only when `board->name == "cybert"`.
    - Probes via `ml_io_map`:
      - **UFS 4.0** (`0x112b0000`, `VER=0x0400`, `CAP=0x55c7051f`): `MTK_SIP_UFS_CONTROL (0xC2000276)` (`va09=0, clk=0, rst=0`) + `HCE=1` + `DME_SET(0x155E, 0)` + `DME_LINKSTARTUP (0x16)` (`err=0, DP=1, UTRLRDY=1`) + JEDEC `NOP OUT -> NOP IN (0x20)` + `Query fDeviceInit (flag=0)` + Unit-Attention clear `TUR` → native 32-slot **`ufshc_probe=1`, `ufshc_switch_in(true)=0`, 20 KB `ufshc_read(LUN 2, 0)=0`** (`sig=[EFI PART]`, `nparts=128`, `boot_a`, `boot_b`; zero writes)
