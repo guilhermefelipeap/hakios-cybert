@@ -13,4 +13,6 @@ clang -Wall -Wextra -o /tmp/t_wdog tests/test_watchdog_model.c mt6897_watchdog_m
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_toprgu_mmio tests/test_toprgu_mmio.c mt6897_toprgu.c && /tmp/t_toprgu_mmio
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_gpio_mmio tests/test_gpio_mmio.c mt6897_gpio_mmio.c && /tmp/t_gpio_mmio
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_spmi_mmio tests/test_spmi_mmio.c mt6897_spmi_mmio.c && /tmp/t_spmi_mmio
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_gicv3_mmio tests/test_gicv3_mmio.c mt6897_gicv3.c && /tmp/t_gicv3_mmio
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_ufshci_mmio tests/test_ufshci_ro_mmio.c mt6897_ufshci_ro.c && /tmp/t_ufshci_mmio
 echo "ALL DRIVER MODEL AND MMIO TESTS PASSED"

@@ -26,6 +26,8 @@ jobs:
           clang $CFLAGS -c drivers/mt6897_toprgu.c -o /tmp/mt6897_toprgu.o
           clang $CFLAGS -c drivers/mt6897_gpio_mmio.c -o /tmp/mt6897_gpio_mmio.o
           clang $CFLAGS -c drivers/mt6897_spmi_mmio.c -o /tmp/mt6897_spmi_mmio.o
+          clang $CFLAGS -c drivers/mt6897_gicv3.c -o /tmp/mt6897_gicv3.o
+          clang $CFLAGS -c drivers/mt6897_ufshci_ro.c -o /tmp/mt6897_ufshci_ro.o
 
       - name: Run fbdiag host unit tests (fdt_mini + fb_console)
         run: |
