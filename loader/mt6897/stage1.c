@@ -2,15 +2,15 @@
  * stage1.c — MT6897 stage-1 chainloader for cybert (Motorola Edge 60 Pro).
  *
  * Responsibilities:
- *   1. On device builds, arm MT6897 TOPRGU auto-return watchdog (30 s) so
- *      any downstream hang always returns cleanly to Android.
+ *   1. On device builds, arm MT6897 TOPRGU auto-return watchdog (30 s).
  *   2. Parse the live FDT in x0 via fdt_mini_parse() and populate the
  *      binary struct cybert_handoff ("CYB1") record.
- *   3. Validate any attached UEFI FD (_FVH signature at offset 40) before
- *      jumping; when no UEFI FD is attached yet, report the handoff summary
- *      and exit cleanly via PSCI.
+ *   3. In QEMU CI (-DSTAGE1_QEMU_PL011=1 with -smp 4), exercise real
+ *      ARM PSCI 1.0 CPU_ON to bring up secondary Cortex-A76 cores 1..3.
+ *   4. Validate any attached UEFI FD (_FVH signature at offset 40) before
+ *      jumping; otherwise cleanly return via PSCI.
  *
- * Off-device build & QEMU AArch64 virt verified; NOT YET RUN ON THE PHONE.
+ * Off-device build & 4-core QEMU AArch64 virt SMP verified; NOT YET RUN ON PHONE.
  */
 
 #include <stdint.h>
@@ -18,9 +18,7 @@
 #include "handoff.h"
 #include "../../payload/fbdiag/fdt_mini.h"
 #include "../../drivers/mt6897_toprgu.h"
-
-#define PSCI_SYSTEM_OFF   0x84000008ULL
-#define PSCI_SYSTEM_RESET 0x84000009ULL
+#include "../../drivers/mt6897_psci.h"
 
 /* EFI_FIRMWARE_VOLUME_HEADER signature "_FVH" at byte offset 40 */
 #define EFI_FVH_SIGNATURE_OFF 40u
@@ -31,11 +29,16 @@
 #define PL011_DR        0x000ULL
 #define PL011_FR        0x018ULL
 #define PL011_FR_TXFF   (1u << 5)
+#define STAGE1_CONDUIT  MT6897_PSCI_HVC
+#else
+#define STAGE1_CONDUIT  MT6897_PSCI_SMC
 #endif
 
-extern uint64_t stage1_psci_call(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3);
-extern void     stage1_jump_uefi(uint64_t entry_pa, uint64_t handoff_pa);
+extern void stage1_secondary_entry(void);
+extern void stage1_jump_uefi(uint64_t entry_pa, uint64_t handoff_pa);
 
+/* Written by secondary cores in start.S via stlr */
+volatile uint32_t g_secondary_online[8];
 static struct cybert_handoff g_handoff;
 
 static inline uint64_t read_current_el(void)
@@ -83,6 +86,26 @@ static void uart_put_hex64(uint64_t v)
     buf[18] = '\0';
     uart_puts(buf);
 }
+
+static uint32_t qemu_smp_bringup_4cores(void)
+{
+    uint32_t online = 1u; /* CPU 0 already online */
+    uint64_t entry = (uint64_t)(uintptr_t)&stage1_secondary_entry;
+
+    for (uint32_t cpu = 1u; cpu < 4u; cpu++) {
+        /* QEMU virt MPIDRs for -smp 4 are 0, 1, 2, 3 */
+        if (mt6897_psci_cpu_on(MT6897_PSCI_HVC, (uint64_t)cpu, entry, (uint64_t)cpu) == PSCI_RET_SUCCESS) {
+            for (unsigned spin = 0; spin < 2000000u; spin++) {
+                if (g_secondary_online[cpu] != 0u) {
+                    online++;
+                    break;
+                }
+                __asm__ volatile("yield" ::: "memory");
+            }
+        }
+    }
+    return online;
+}
 #endif
 
 void stage1_main(uint64_t fdt_ptr)
@@ -115,26 +138,31 @@ void stage1_main(uint64_t fdt_ptr)
         g_handoff.fb.width = fdt.fb.width;
         g_handoff.fb.height = fdt.fb.height;
         g_handoff.fb.stride_bytes = fdt.fb.stride;
-        g_handoff.fb.pixel_format = 1u; /* XRGB8888 */
+        g_handoff.fb.pixel_format = 1u;
     }
 
 #ifdef STAGE1_QEMU_PL011
-    uart_puts("HakiOS cybert stage1 v1\n");
+    uint32_t psci_ver = mt6897_psci_version(MT6897_PSCI_HVC);
+    uint32_t smp_online = qemu_smp_bringup_4cores();
+
+    uart_puts("HakiOS cybert stage1 v2\n");
     uart_puts("HANDOFF MAGIC=");
     uart_put_hex64(g_handoff.magic);
     uart_puts(" EL=");
     uart_put_hex64(g_handoff.entry_el);
+    uart_puts("\nPSCI_VER=");
+    uart_put_hex64(psci_ver);
+    uart_puts(" SMP_ONLINE_CPUS=");
+    uart_put_hex64(smp_online);
     uart_puts("\nFDT_PA=");
     uart_put_hex64(g_handoff.fdt_pa);
     uart_puts(" DRAM_BASE=");
     uart_put_hex64(g_handoff.dram_base);
     uart_puts(" DRAM_SIZE=");
     uart_put_hex64(g_handoff.dram_size);
-    uart_puts("\nUEFI_FD=NONE (expected until Mu-Silicium MT6897 FD lands)\n");
-    uart_puts("STAGE1 HANDOFF READY\n");
+    uart_puts("\nSTAGE1 HANDOFF READY\n");
 #endif
 
-    /* Jump only if a valid UEFI FD is attached and verified */
     if (g_handoff.uefi_fd_pa != 0ULL &&
         uefi_fd_valid((const void *)(uintptr_t)g_handoff.uefi_fd_pa,
                       (size_t)g_handoff.uefi_fd_size)) {
@@ -142,9 +170,9 @@ void stage1_main(uint64_t fdt_ptr)
     }
 
 #ifdef STAGE1_QEMU_PL011
-    (void)stage1_psci_call(PSCI_SYSTEM_OFF, 0, 0, 0);
+    mt6897_psci_system_off(STAGE1_CONDUIT);
 #else
-    (void)stage1_psci_call(PSCI_SYSTEM_RESET, 0, 0, 0);
+    mt6897_psci_system_reset(STAGE1_CONDUIT);
     mt6897_toprgu_swrst(MT6897_TOPRGU_BASE);
 #endif
 }

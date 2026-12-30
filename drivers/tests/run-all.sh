@@ -19,4 +19,8 @@ clang -Wall -Wextra -DMT6897_TIMER_MOCK=1 -o /tmp/t_timer tests/test_timer.c mt6
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_ovl_mmio tests/test_ovl_mmio.c mt6897_ovl.c && /tmp/t_ovl_mmio
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -DMT6897_TIMER_MOCK=1 -o /tmp/t_touch_bringup tests/test_touch_bringup.c cybert_touch_bringup.c mt6897_gpio_mmio.c mt6897_timer.c && /tmp/t_touch_bringup
 clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_spi_mmio tests/test_spi_mmio.c mt6897_spi_mmio.c && /tmp/t_spi_mmio
+clang -Wall -Wextra -o /tmp/t_gpt tests/test_gpt.c cybert_gpt.c && /tmp/t_gpt
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_goodix_spi tests/test_goodix_spi.c cybert_goodix_spi.c mt6897_spi_mmio.c && /tmp/t_goodix_spi
+clang -Wall -Wextra -DMT6897_MMIO_MOCK=1 -o /tmp/t_pmic_mmio tests/test_pmic_mmio.c mt6897_pmic_mmio.c mt6897_spmi_mmio.c && /tmp/t_pmic_mmio
+clang -Wall -Wextra -DMT6897_PSCI_MOCK=1 -o /tmp/t_psci tests/test_psci.c mt6897_psci.c && /tmp/t_psci
 echo "ALL DRIVER MODEL AND MMIO TESTS PASSED"

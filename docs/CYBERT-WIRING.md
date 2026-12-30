@@ -118,7 +118,11 @@ read-only 2026-12-29; file stays local) additionally confirms:
   - `mt6685_mfd`: MT6685 (`mt6685_rtc` + `mt6685-consys`)
 - SoC blocks matching `boards/cybert/soc.dtsi` and MMIO drivers:
   - `gpio@10005000` (`0x1000`), `ufshci@112b0000` (`0x3000`),
-    `systimer@1cc10000` (`0x1000`), `mem-mapped-systimer@1cc13000`
+    `systimer@1cc10000` (`0x1000`), `mem-mapped-systimer@1cc13000`,
+    `lvts@10315000` (`mediatek,mt6897-lvts` thermal, `0x1000`)
+  - SPI bus assignments from `dtbo.img` `__fixups__`: `spi2` = touch
+    (`fragment@78`, Goodix CS0 + FocalTech CS1), `spi1` = fingerprint
+    (`fragment@56`, `goodix,goodix-fp` CS0)
   - Display pipes: `dsi@1400d000` / `dsi@1420d000`, `ovlsys-config@14400000`,
     `disp-ovl0..3` (`0x14402000..0x14405000`),
     `disp1-ovl0..3` (`0x14602000..0x14605000`)

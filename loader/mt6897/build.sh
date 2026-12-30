@@ -25,9 +25,10 @@ clang $CFLAGS -c "$DIR/start.S" -o "$OUT/start.o"
 clang $CFLAGS -c "$DIR/stage1.c" -o "$OUT/stage1.o"
 clang $CFLAGS -c "$ROOT/payload/fbdiag/fdt_mini.c" -o "$OUT/fdt_mini.o"
 clang $CFLAGS -c "$ROOT/drivers/mt6897_toprgu.c" -o "$OUT/mt6897_toprgu.o"
+clang $CFLAGS -c "$ROOT/drivers/mt6897_psci.c" -o "$OUT/mt6897_psci.o"
 
 ld.lld -T "$DIR/linker.ld" -nostdlib -o "$OUT/stage1.elf" \
-    "$OUT/start.o" "$OUT/stage1.o" "$OUT/fdt_mini.o" "$OUT/mt6897_toprgu.o"
+    "$OUT/start.o" "$OUT/stage1.o" "$OUT/fdt_mini.o" "$OUT/mt6897_toprgu.o" "$OUT/mt6897_psci.o"
 llvm-objcopy -O binary "$OUT/stage1.elf" "$OUT/$IMG_NAME"
 
 MAGIC="$(dd if="$OUT/$IMG_NAME" bs=1 skip=56 count=4 2>/dev/null)"

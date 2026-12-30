@@ -23,14 +23,15 @@
 - RECOVERY-CYBERT.md -- recovery plan draft and iron rules
 - boards/cybert/ -- board package, boards.py check passes
 
-- payload/fbdiag/ -- Phase 2 AArch64 diagnostic payload (QEMU-verified, boot v4 + AVB v1.0 CI artifact)
-- loader/mt6897/ -- MT6897 stage-1 chainloader and `CYB1` UEFI handoff contract (QEMU-verified)
-- drivers/ -- 6 real AArch64 MMIO/arch drivers (`TOPRGU`, `GPIO`, `SPMI/RTC`, `GICv3`, `UFSHCI RO`, `Generic Timer`) + host mock-MMIO tests
+- payload/fbdiag/ -- Phase 2 AArch64 diagnostic payload (QEMU GICv3 + timer + PNG screenshot verified, boot v4 + AVB v1.0 CI artifact)
+- loader/mt6897/ -- MT6897 stage-1 chainloader and `CYB1` UEFI handoff contract (4-core QEMU SMP PSCI verified)
+- drivers/ -- 13 real AArch64 freestanding drivers (`TOPRGU`, `GPIO`, `SPMI/RTC`, `GICv3`, `UFSHCI RO`, `Generic Timer`, `DISP_OVL`, `Touch Bring-up`, `SPI FIFO`, `UEFI GPT + darwin write-guard`, `Goodix GT9916S SPI`, `MT6363/68 PMIC`, `PSCI 1.0 SMP`) + 21 host test suites
+- docs/PHASE2-RUNBOOK.md -- safe owner-executed checklist for first read-only + `fastboot boot` RAM run
 
-Current state: off-device preparation and CI verification complete
-(6 real AArch64 drivers, `fbdiag` and `stage1` booting in QEMU AArch64 CI,
+Current state: maximum off-device preparation and CI verification complete
+(13 real AArch64 drivers, 21 host tests, `fbdiag` with GICv3/timer/PNG
+screenshot and `stage1` with 4-core SMP PSCI booting in QEMU AArch64 CI,
 `boot_fbdiag_avb.img` artifact published by CI). Bootloader unlocked by
 the owner, exact stock firmware (`A171VVH.36-27`) archived locally on PC,
-nothing flashed yet. Next fronts: read-only check of panel/touch variant
-and `fastboot boot` support on the unlocked phone, then first auto-returning
-`fbdiag` run.
+nothing flashed yet. Next milestone: first read-only check and RAM-only
+`fastboot boot` on the unlocked Edge 60 Pro per `docs/PHASE2-RUNBOOK.md`.

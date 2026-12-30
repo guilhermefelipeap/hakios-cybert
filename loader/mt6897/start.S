@@ -1,12 +1,13 @@
 /*
  * ARM64 Linux Image entry for cybert (MT6897) stage-1 chainloader.
  * Standard 64-byte ARM64 header ("ARMd", text_offset = 0, flags = 0xa).
+ * Includes secondary-core SMP trampoline for PSCI CPU_ON verification.
  */
 
     .section .text.boot, "ax"
     .global _image_start
     .global _start
-    .global stage1_psci_call
+    .global stage1_secondary_entry
     .global stage1_jump_uefi
 
 _image_start:
@@ -42,7 +43,7 @@ _start:
     mov     x0, x19
     bl      stage1_main
 
-    /* Fallback reset/poweroff */
+    /* Fallback reset */
     ldr     x0, =0x84000009
     mov     x1, xzr
     mov     x2, xzr
@@ -57,14 +58,33 @@ _start:
     wfi
     b       3b
 
-/* uint64_t stage1_psci_call(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3) */
-stage1_psci_call:
+/*
+ * Secondary CPU entry from PSCI CPU_ON:
+ *   x0 = context_id (1-based cpu index, 1..7)
+ * Marks g_secondary_online[x0] = 1 with release barrier, then PSCI CPU_OFF.
+ */
+stage1_secondary_entry:
+    msr     daifset, #0xf
+    adrp    x1, g_secondary_online
+    add     x1, x1, :lo12:g_secondary_online
+    mov     w2, #1
+    add     x1, x1, x0, lsl #2
+    stlr    w2, [x1]
+    dsb     sy
+
+    /* Return secondary core cleanly via PSCI CPU_OFF (0x84000002) */
+    ldr     x0, =0x84000002
+    mov     x1, xzr
+    mov     x2, xzr
+    mov     x3, xzr
 #ifdef STAGE1_QEMU_PL011
     hvc     #0
 #else
     smc     #0
 #endif
-    ret
+4:
+    wfi
+    b       4b
 
 /* void stage1_jump_uefi(uint64_t entry_pa, uint64_t handoff_pa) */
 stage1_jump_uefi:
