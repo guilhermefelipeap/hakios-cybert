@@ -105,3 +105,20 @@ disp-ccorr 0x14005000, disp-chist0 0x14006000,
 disp-color 0x14208000, disp-dither 0x1420a000 and
 disp1-wdma1 0x1421c000. Reserved-memory regions include
 ccci modem and ssmr CMA areas.
+
+Exact-build base DTB (`vendor_boot.img`, `A171VVH.36-27`, inspected
+read-only 2026-12-29; file stays local) additionally confirms:
+- SPMI bus `0x1cc04000` (`spmi-pmif-mpu@1cc04900` size `0x500`) slaves:
+  - SID `4`: MT6363 main PMIC (`pmic@4`)
+  - SID `5`: MT6368 second PMIC (`second_pmic@5`, codec/accdet/consys)
+  - SID `6`, `7`, `8`: MT6319 extbucks (`mt6319@6..8`)
+  - `mt6685_mfd`: MT6685 (`mt6685_rtc` + `mt6685-consys`)
+- SoC blocks matching `boards/cybert/soc.dtsi` and MMIO drivers:
+  - `gpio@10005000` (`0x1000`), `ufshci@112b0000` (`0x3000`),
+    `systimer@1cc10000` (`0x1000`), `mem-mapped-systimer@1cc13000`
+  - Display pipes: `dsi@1400d000` / `dsi@1420d000`, `ovlsys-config@14400000`,
+    `disp-ovl0..3` (`0x14402000..0x14405000`),
+    `disp1-ovl0..3` (`0x14602000..0x14605000`)
+- `lk.img` string audit (read-only) shows active `ramoops`/`pstore`/`mrdump`
+  and `AVB`/`vbmeta` handling, confirming LK injects crash/log regions into
+  the live FDT and checks AVB footers on `boot_a`.

@@ -1,13 +1,12 @@
 /dts-v1/;
 
 // mt6897 (MediaTek Dimensity 8350 Extreme), Mali-G615 MC6.
-// Values below are from the MT6897 vendor device tree
-// (kernel_device_modules-6.1/arch/arm64/boot/dts/mediatek/mt6897.dts
-// in hoshiyomiX/android_kernel_infinix_gt30pro @ c14e96b, a sibling
-// MT6897 device; SoC blocks are shared, board wiring is not).
-// They still must be cross-checked against the cybert live device
-// tree before any boot relies on them. Nothing here was seen on the
-// phone.
+// Values below were initially taken from the MT6897 sibling vendor tree
+// and cross-checked 2026-12-29 against the exact cybert A171VVH.36-27
+// stock base DTB inside vendor_boot.img (kept local, never published):
+// gpio@10005000, ufshci@112b0000, systimer@1cc10000, spmi@1cc04000,
+// dsi@1400d000, disp-ovl0@14402000 all match. Live runtime FDT check on
+// the phone is still required before relying on io-base/io-size.
 / {
 	name = "mt6897";
 	description = "MediaTek MT6897 (Dimensity 8350)";
