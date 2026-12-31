@@ -286,7 +286,8 @@ cyb_dash_draw_static(volatile uint32_t *fb, const struct cybert_dash_info *info)
 }
 
 static inline void
-cyb_dash_draw_tick(volatile uint32_t *fb, uint32_t secs, uint32_t m0, uint32_t m1, uint32_t m2, uint32_t m3)
+cyb_dash_draw_tick(volatile uint32_t *fb, uint32_t secs, uint32_t m0, uint32_t m1, uint32_t m2, uint32_t m3,
+    uint8_t topsta, uint32_t btn_hits)
 {
 	char buf[48];
 	uint32_t hh = secs / 3600u, mm = (secs / 60u) % 60u, ss = secs % 60u;
@@ -294,13 +295,16 @@ cyb_dash_draw_tick(volatile uint32_t *fb, uint32_t secs, uint32_t m0, uint32_t m
 	cyb_text(fb, 100u, 1670u, 5u, CYB_COL_GREEN, CYB_COL_CARD, buf);
 
 	snprintf(buf, sizeof(buf), "LVTS %04X %04X %04X %04X", m0 & 0xffffu, m1 & 0xffffu, m2 & 0xffffu, m3 & 0xffffu);
-	cyb_text(fb, 100u, 1755u, 3u, CYB_COL_CYAN, CYB_COL_CARD, buf);
+	cyb_text(fb, 100u, 1745u, 3u, CYB_COL_CYAN, CYB_COL_CARD, buf);
+
+	snprintf(buf, sizeof(buf), "KEY63:%02X  PRESS:%u", topsta, btn_hits);
+	cyb_text(fb, 100u, 1790u, 3u, CYB_COL_AMBER, CYB_COL_CARD, buf);
 
 	/* Animated heartbeat bar */
-	cyb_rect(fb, 100u, 1835u, 1020u, 42u, 0xff1e293bu);
+	cyb_rect(fb, 100u, 1845u, 1020u, 38u, 0xff1e293bu);
 	uint32_t bw = ((secs % 10u) + 1u) * 102u;
-	cyb_rect(fb, 100u, 1835u, bw, 42u, (secs & 1u) ? CYB_COL_GREEN : CYB_COL_CYAN);
-	cyb_text(fb, 100u, 1898u, 2u, CYB_COL_MUTED, CYB_COL_CARD, "RUNNING ON BARE-METAL XNU KERNEL");
+	cyb_rect(fb, 100u, 1845u, bw, 38u, (secs & 1u) ? CYB_COL_GREEN : CYB_COL_CYAN);
+	cyb_text(fb, 100u, 1898u, 2u, CYB_COL_MUTED, CYB_COL_CARD, "PRESS PWR OR VOL KEY TO SWITCH PAGE");
 	__asm__ volatile("dsb sy" ::: "memory");
 }
 

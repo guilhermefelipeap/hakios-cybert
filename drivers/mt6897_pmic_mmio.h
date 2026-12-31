@@ -26,8 +26,8 @@
 #define MT636X_REG_SWCID_L      0x0008u
 #define MT636X_REG_SWCID_H      0x0009u
 
-/* MT6363 TOP_RST_MISC / key status (confirm exact offset before HW use) */
-#define MT6363_REG_TOPSTATUS    0x0028u
+/* MT6363 TOPSTATUS (confirmed from Linux include/linux/mfd/mt6363/registers.h) */
+#define MT6363_REG_TOPSTATUS    0x001eu
 #define MT6363_PWRKEY_DEB_BIT   (1u << 1)
 
 int mt6897_pmic_read_chip_id(const struct mt6897_spmi_layout *spmi,
