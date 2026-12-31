@@ -12,6 +12,8 @@ struct panel {
     unsigned touch, x, y, pressed;
     uint64_t visited;
     unsigned count;
+    unsigned fb_valid, gpu_known, gpu_enabled, shader_count, l2_count;
+    uint32_t gpu_id;
 };
 
 #define INK 0xff0b1220u
@@ -72,9 +74,16 @@ static void panel_render(struct panel *p)
         label(p, 72, 1660, 5, MUTED, "SUPERFICIE");
         label(p, 665, 1660, 4, WHITE, "1125 X 2436");
         box(p, 72, 1776, 980, 3, CARD);
-        label(p, 72, 1850, 5, MUTED, "RAIZ");
-        label(p, 722, 1850, 4, WHITE, "APFS MD0");
-        label(p, 72, 2040, 4, MINT, "TOQUE EM TESTAR PARA INICIAR");
+        label(p, 72, 1850, 5, MUTED, "GPU MALI G615");
+        label(p, 72, 1950, 4, p->gpu_enabled ? MINT : BLUE,
+              p->gpu_enabled ? "LEITURA DISPONIVEL" : "SEM REGISTROS MT6897 EM QEMU");
+        label(p, 72, 2040, 4, MUTED, p->fb_valid ? "FB OVL: 1220 X 2712" : "FB OVL: MAPA INVALIDO");
+        box(p, 72, 2110, 980, 3, CARD);
+        label(p, 72, 2140, 3, MUTED, "SHADERS / L2 PRESENTES");
+        value(p, 620, 2140, 3, p->shader_count);
+        label(p, 780, 2140, 3, MUTED, "/");
+        value(p, 830, 2140, 3, p->l2_count);
+        label(p, 72, 2090, 4, MINT, "TOQUE EM TESTAR PARA INICIAR");
     } else {
         label(p, 72, 545, 4, MUTED, "AREAS");
         value(p, 268, 545, 4, p->count);

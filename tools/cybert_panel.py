@@ -51,6 +51,10 @@ static void command_panel(int argc, char **argv)
         say("panel: unsupported display or missing sysctl\\n");
         return;
     }
+    /* QEMU virt has no MT6897 display/GPU. Show that boundary explicitly. */
+    p.fb_valid = 1;
+    p.gpu_known = 0;
+    p.gpu_enabled = 0;
     long fd = syscall6(SYS_open, (long)"/dev/hakios-touch", 0, 0, 0, 0, 0);
     if (fd < 0) {
         say("panel: input unavailable\\n");

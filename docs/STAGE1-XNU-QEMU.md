@@ -246,3 +246,13 @@ A validação física continua pendente. É preciso confirmar no controlador
 da unidade os máximos dos eixos, orientação, endereço e estabilidade dos
 relatórios entre transferências, além do tratamento de IRQ e confirmação
 de leitura. O teste não configura GPIO, alimentação ou registradores reais.
+
+
+## Painel gráfico e estado da GPU
+
+A tela de sistema agora informa separadamente se o modo do framebuffer
+virtual está disponível e se há leituras da Mali-G615. Em QEMU virt, o
+framebuffer ramfb está ativo, mas não existem os registros MMIO do MT6897.
+O painel mostra essa ausência. Ele não infere que a GPU esteja desligada
+e não tenta inicializar a Mali. A renderização segue pela CPU. O painel
+foi recompilado e o teste de toque passou com quatro CPUs.
