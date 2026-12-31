@@ -25,6 +25,11 @@
 #define CYB_COL_AMBER   0xfff59e0bu
 #define CYB_COL_ACCENT  0xff6366f1u
 
+struct cybert_gpt_item {
+	char name[14];
+	uint32_t size_mb;
+};
+
 struct cybert_dash_info {
 	uint32_t ufs_mbs;
 	uint32_t ufs_gear;
@@ -36,6 +41,8 @@ struct cybert_dash_info {
 	uint32_t usb_ver;
 	uint32_t usb_slots;
 	uint32_t cpus_online;
+	uint32_t part_count;
+	struct cybert_gpt_item parts[12];
 };
 
 static inline const uint8_t *
@@ -172,14 +179,14 @@ cyb_dash_draw_header(volatile uint32_t *fb, uint32_t page)
 	cyb_text(fb, 72u, 220u, 8u, CYB_COL_WHITE, CYB_COL_BG, "HAKIOS CYBERT");
 	cyb_text(fb, 76u, 310u, 4u, CYB_COL_CYAN, CYB_COL_BG, "EDGE 60 PRO / MT6897");
 
-	/* Page indicator pills */
-	static const char *const plabels[3] = { "1:SYS", "2:UFS", "3:BUS" };
-	for (uint32_t i = 0; i < 3u; i++) {
-		uint32_t px = 72u + i * 240u;
+	/* Page indicator pills (4 pages) */
+	static const char *const plabels[4] = { "1:SYS", "2:UFS", "3:BUS", "4:GPT" };
+	for (uint32_t i = 0; i < 4u; i++) {
+		uint32_t px = 68u + i * 276u;
 		uint32_t bg = (i == page) ? CYB_COL_CYAN : CYB_COL_CARD;
 		uint32_t fg = (i == page) ? CYB_COL_BG : CYB_COL_MUTED;
-		cyb_rect(fb, px, 378u, 210u, 58u, bg);
-		cyb_text(fb, px + 26u, 394u, 4u, fg, bg, plabels[i]);
+		cyb_rect(fb, px, 378u, 250u, 58u, bg);
+		cyb_text(fb, px + 36u, 394u, 4u, fg, bg, plabels[i]);
 	}
 }
 
@@ -254,7 +261,7 @@ cyb_dash_draw_page(volatile uint32_t *fb, uint32_t page, const struct cybert_das
 		cyb_text(fb, 100u, 1275u, 4u, CYB_COL_WHITE, CYB_COL_CARD, buf);
 		cyb_text(fb, 100u, 1385u, 3u, CYB_COL_AMBER, CYB_COL_CARD, "WHITELIST: READ-ONLY VERIFIED");
 		cyb_text(fb, 100u, 1445u, 3u, CYB_COL_GREEN, CYB_COL_CARD, "ZERO WRITES ISSUED TO FLASH");
-	} else {
+	} else if (page == 2u) {
 		/* Page 3: SPMI Bus, USB, GPU & Sensors */
 		cyb_card(fb, 60u, 490u, 1100u, 520u, CYB_COL_ACCENT);
 		cyb_text(fb, 100u, 525u, 4u, CYB_COL_WHITE, CYB_COL_CARD, "SPMI-PMIF BUS OPC=3");
@@ -272,6 +279,21 @@ cyb_dash_draw_page(volatile uint32_t *fb, uint32_t page, const struct cybert_das
 		cyb_text(fb, 100u, 1260u, 3u, CYB_COL_CYAN, CYB_COL_CARD, "GPIO/SPI2: GOODIX GT9916S OK");
 		cyb_text(fb, 100u, 1335u, 3u, CYB_COL_AMBER, CYB_COL_CARD, "MALI-G615: MFG GATED / NO ERR");
 		cyb_text(fb, 100u, 1410u, 3u, CYB_COL_MUTED, CYB_COL_CARD, "GICV3 992 SPIS / TIMER 13 MHZ");
+	} else {
+		/* Page 4: Live Read-Only UFS 4.0 GPT Partition Browser */
+		cyb_card(fb, 60u, 490u, 1100u, 1030u, CYB_COL_GREEN);
+		snprintf(buf, sizeof(buf), "LIVE GPT TABLE (%u TOTAL)", info->ufs_nparts);
+		cyb_text(fb, 100u, 525u, 4u, CYB_COL_WHITE, CYB_COL_CARD, buf);
+		cyb_text(fb, 100u, 580u, 3u, CYB_COL_CYAN, CYB_COL_CARD, "NAME              SIZE (MB)");
+		cyb_rect(fb, 100u, 616u, 1020u, 4u, CYB_COL_BORDER);
+		for (uint32_t i = 0; i < info->part_count && i < 12u; i++) {
+			uint32_t ry = 636u + i * 68u;
+			uint32_t col = (i & 1u) ? CYB_COL_WHITE : CYB_COL_CYAN;
+			snprintf(buf, sizeof(buf), "%-14s %8u MB",
+			    info->parts[i].name, info->parts[i].size_mb);
+			cyb_text(fb, 100u, ry, 4u, col, CYB_COL_CARD, buf);
+		}
+		cyb_text(fb, 100u, 1465u, 3u, CYB_COL_GREEN, CYB_COL_CARD, "READ-ONLY / ZERO WRITES");
 	}
 
 	cyb_card(fb, 60u, 1565u, 1100u, 390u, CYB_COL_AMBER);
