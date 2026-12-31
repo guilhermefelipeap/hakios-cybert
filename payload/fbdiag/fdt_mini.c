@@ -146,7 +146,6 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
         }
     }
 
-    out->valid = 1;
     out->totalsize = totalsize;
     out->version = version;
 
@@ -369,5 +368,6 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
         }
     }
 
+    out->valid = 1;
     return 0;
 }

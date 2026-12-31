@@ -180,6 +180,10 @@ static void test_fdt_mini(void)
 
     put_be64(blob + 48, UINT64_MAX);
     assert(!fdt_mini_parse(blob, &s) && s.reserved.incomplete);
+    /* A valid header alone cannot establish that parsing finished. */
+    put_be32(blob + 36, (uint32_t)b.slen - 4);
+    assert(fdt_mini_parse(blob, &s) == -1 && !s.valid);
+    put_be32(blob + 36, (uint32_t)b.slen);
     /* Reject bad magic */
     blob[0] = 0x00;
     assert(fdt_mini_parse(blob, &s) == -1);
