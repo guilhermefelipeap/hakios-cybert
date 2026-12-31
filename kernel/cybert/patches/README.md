@@ -33,7 +33,7 @@ via `loader/mt6897/` (Mini-UEFI PE32+ host + `XNULOADER v3`, no EDK2 required):
      - **LVTS Thermal** (`0x10315000`, `MSR0..3 = 0x3c3c 0x3c3e 0x3c51 0x3c59`, all 4 die sensors live)
      - **USB0 / SSUSB** (`0x11201000`, `r00=0x20`, `r04=0xff`, `r10=0x20`, powered and responding read-only)
      - **GPUEB / Mali-G615 MC6** (`0x13c00000` / `0x13000000`, readable with zero SError; returns `0` because MFG power domain is gated off at LK handoff)
-     - **Live Dashboard** (`kernel/cybert/cybert_dash.h`): 3-page rotating (`1:SYS`, `2:UFS`, `3:BUS`) open-source `1220×2712` pOLED system dashboard (`VM_WIMG_WCOMB`, 64-bit writes, zero overlap, live `UPTIME` + `LVTS` + heartbeat bar)
+     - **Live Dashboard** (`kernel/cybert/cybert_dash.h`): 3-page interactive (`1:SYS`, `2:UFS`, `3:BUS`) open-source `1220×2712` pOLED system dashboard (`VM_WIMG_WCOMB`, 64-bit writes, zero overlap, live `UPTIME` + `LVTS` + heartbeat bar, **physical button switching verified live via `MT6363_TOPSTATUS = 0x1e` over `SPMI opc=3`**)
 
 ## Build & Pack Flow (WSL2 Ubuntu 24.04)
 
