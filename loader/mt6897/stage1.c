@@ -24,6 +24,9 @@
 #ifdef STAGE1_EMBEDDED_EFI
 #include "pe_loader.h"
 #include "uefi_shim.h"
+#ifdef STAGE1_QEMU_PL011
+#include "qemu_ramfb.h"
+#endif
 extern const uint8_t embedded_efi_start[];
 extern const uint8_t embedded_efi_end[];
 #endif
@@ -110,6 +113,7 @@ static void uart_put_hex64(uint64_t v)
     uart_puts(buf);
 }
 
+#ifndef STAGE1_EMBEDDED_EFI
 static uint32_t qemu_smp_bringup_4cores(void)
 {
     uint32_t online = 1u; /* CPU 0 already online */
@@ -129,6 +133,8 @@ static uint32_t qemu_smp_bringup_4cores(void)
     }
     return online;
 }
+
+#endif
 
 void qemu_stage2_c_entry(const struct cybert_handoff *h)
 {
@@ -237,7 +243,15 @@ void stage1_main(uint64_t fdt_ptr)
 
 #ifdef STAGE1_QEMU_PL011
     uint32_t psci_ver = mt6897_psci_version(MT6897_PSCI_HVC);
+#ifdef STAGE1_EMBEDDED_EFI
+    if (fdt_ok && fdt_can_stage(&fdt, 0x4c000000ULL, 0x800000ULL) &&
+        qemu_ramfb_init(&g_handoff.fb) == 0)
+        uart_puts("STAGE1 RAMFB READY\n");
+    /* Leave secondary CPUs powered off for XNU's PSCI CPU_ON calls. */
+    uint32_t smp_online = 1u;
+#else
     uint32_t smp_online = qemu_smp_bringup_4cores();
+#endif
 
     uart_puts("HakiOS cybert stage1 v2\n");
     uart_puts("HANDOFF MAGIC=");
@@ -317,10 +331,18 @@ void stage1_main(uint64_t fdt_ptr)
     }
 #endif
 
+#ifdef STAGE1_EMBEDDED_EFI
+    /* PE image must fit between the load address and the allocator. */
+    if (!fdt_ok || !fdt_can_stage(&fdt, 0x50000000ULL, 0x02000000ULL))
+        return;
+#endif
 #ifdef STAGE1_EMBEDDED_PAYLOAD
     /* Copy embedded XNUP payload (kernel + boot-args) to 0xF0000000 before entering UEFI */
     {
         size_t plen = (size_t)(embedded_payload_end - embedded_payload_start);
+        if (!fdt_ok || plen > 0x4000000ULL ||
+            !fdt_can_stage(&fdt, STAGE1_XNUP_PAYLOAD_PA, plen))
+            return;
         uint64_t *dst64 = (uint64_t *)(uintptr_t)STAGE1_XNUP_PAYLOAD_PA;
         const uint64_t *src64 = (const uint64_t *)embedded_payload_start;
         size_t words = plen / 8u;
@@ -348,6 +370,7 @@ void stage1_main(uint64_t fdt_ptr)
         if (pe_load_aarch64(embedded_efi_start, efi_len, load_pa, &loaded) == 0) {
             struct cybert_uefi_cfg ucfg;
             ucfg.handoff = &g_handoff;
+            ucfg.reserved = &fdt.reserved;
 #ifdef STAGE1_QEMU_PL011
             ucfg.fb = NULL;
             ucfg.uart_puts = uart_puts;

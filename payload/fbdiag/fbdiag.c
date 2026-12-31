@@ -215,6 +215,10 @@ static void format_report(struct fbdiag_report *r)
     p = append_hex64(r->text, cap, p, r->fdt_ptr);
     p = append_str(r->text, cap, p, " SZ=");
     p = append_hex64(r->text, cap, p, r->fdt.totalsize);
+#ifdef FBDIAG_QEMU_PL011
+    p = append_str(r->text, cap, p, "\nVALID=");
+    p = append_hex64(r->text, cap, p, r->fdt.valid);
+#endif
     if (r->fdt.memory.found) {
         p = append_str(r->text, cap, p, "\nMEM=");
         p = append_hex64(r->text, cap, p, r->fdt.memory.base);
