@@ -6,6 +6,19 @@ All on-device tests ran strictly on inactive **slot `a`** (`vbmeta_a` + `boot_a`
 
 **Contents:** [Status](#status) · [Latest verified metrics](#latest-verified-metrics) · [Repository layout](#repository-layout) · [Quick start (open-source)](#quick-start-open-source) · [Restore stock Android](#restore-stock-android) · [Open items](#open-items)
 
+## Off-device diagnostics
+
+[Stage1, XNU, APFS and the interactive panel](docs/STAGE1-XNU-QEMU.md) covers the
+Linux/WSL setup and the required sibling source tree. Run `make test` for the
+host tests, `make panel-preview` for an offline WebAssembly demo with sample
+data, or `make test-goodix-panel CPUS=4` for the 64-cell synthetic touch test
+on QEMU. The QEMU integration tests require local kernel and loader artifacts.
+
+The board test checks the OVL framebuffer pitch and 36-bit address range
+independently of the Mali shader, L2 and MCU status. Register reads are
+mocked. These checks establish neither GPU rendering nor physical touch
+operation. The diagnostic panel draws on the CPU.
+
 ## Status
 
 | Subsystem | Status | Verified details (real device, 2026-12-30) |

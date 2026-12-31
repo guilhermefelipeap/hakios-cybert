@@ -50,6 +50,13 @@ int mt6897_ovl_read_l0_size(const struct mt6897_ovl_layout *l,
     return 0;
 }
 
+uint32_t mt6897_ovl_read_l0_pitch(const struct mt6897_ovl_layout *l)
+{
+    if (!l || !l->base || !l->l0_pitch)
+        return 0;
+    return mt6897_mmio_read32(l->base + l->l0_pitch) & 0xffffu;
+}
+
 int mt6897_ovl_flip_l0(const struct mt6897_ovl_layout *l, uint64_t fb_pa,
                        uint32_t stride_bytes)
 {

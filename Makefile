@@ -54,3 +54,46 @@ qemu: build
 
 clean:
 	rm -rf payload/fbdiag/build loader/mt6897/build
+
+.PHONY: test-cybert test-stage1-xnu audit-dtb
+test-cybert: test
+	python3 -B tools/test_cybert_ios27.py
+	python3 -B tools/test_qemu_serial.py
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -O2 -flto -fuse-ld=lld -Wall -Wextra -Werror tools/test_shim_memory.c -o "$$tmp/test-shim"; \
+	"$$tmp/test-shim"
+
+CPUS ?= 4
+test-stage1-xnu:
+	python3 -B tools/test_stage1_xnu.py --cpus $(CPUS)
+
+audit-dtb:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -Wall -Wextra -Werror tools/audit_dtb.c payload/fbdiag/fdt_mini.c -o "$$tmp/audit"; \
+	"$$tmp/audit" "$(DTB)"
+
+.PHONY: test-panel panel-window panel-preview
+test-panel:
+	python3 -B tools/test_stage1_xnu.py --panel --cpus $(CPUS)
+
+panel-window:
+	python3 -B tools/test_stage1_xnu.py --window --cpus $(CPUS)
+
+panel-preview:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	cp payload/fbdiag/fb_console.c "$$tmp/fb_console.inc"; \
+	clang-20 -O2 -Wall -Wextra -Werror -I"$$tmp" -Ipayload/fbdiag tools/panel/test_preview.c -o "$$tmp/preview"; \
+	"$$tmp/preview"
+	python3 -B tools/panel/build_preview.py
+
+.PHONY: test-goodix-events test-goodix-panel
+test-cybert: test-goodix-events
+test-goodix-events:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -Wall -Wextra -Werror \
+		drivers/tests/test_goodix_events.c drivers/cybert_goodix_spi.c \
+		drivers/cybert_goodix_events.c -o "$$tmp/events"; \
+	"$$tmp/events"
+
+test-goodix-panel: test-goodix-events
+	python3 -B tools/test_stage1_xnu.py --goodix --cpus $(CPUS)

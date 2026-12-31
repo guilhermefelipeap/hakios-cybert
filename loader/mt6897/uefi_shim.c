@@ -17,13 +17,7 @@
 #define EFI_OUT_OF_RESOURCES  (EFI_ERROR_BIT | 9ULL)
 #define EFI_NOT_FOUND         (EFI_ERROR_BIT | 14ULL)
 
-#define EFI_CONVENTIONAL_MEM  7u
-#define EFI_LOADER_DATA       2u
-#define EFI_RUNTIME_MMIO      11u
-#define EFI_RESERVED_MEM      0u
-#define EFI_MEMORY_WB         0x0000000000000008ULL
-#define EFI_MEMORY_WC         0x0000000000000002ULL
-#define EFI_MEMORY_UC         0x0000000000000001ULL
+#include "memory_map.h"
 
 typedef uint64_t efi_status;
 typedef void *efi_handle;
@@ -57,14 +51,7 @@ typedef struct efi_text_output {
     void *mode;
 } efi_text_output;
 
-typedef struct {
-    uint32_t type;
-    uint32_t pad;
-    uint64_t phys_start;
-    uint64_t virt_start;
-    uint64_t pages;
-    uint64_t attribute;
-} efi_memory_descriptor;
+
 
 typedef struct {
     efi_table_header hdr;
@@ -274,35 +261,72 @@ static efi_status shim_con_enable_cursor(efi_text_output *self, uint8_t v)
     return EFI_SUCCESS;
 }
 
+static struct cybert_range g_window;
+
+static unsigned shim_map(efi_memory_descriptor *out)
+{
+    const struct cybert_handoff *h = g_cfg.handoff;
+    return cybert_map(out, h->dram_base ? h->dram_base : 0x40000000ULL,
+                      h->dram_size ? h->dram_size : 0x20000000ULL,
+                      g_cfg.alloc_limit, h->fb.phys_base, h->fb.size,
+                      h->pstore_pa, h->pstore_size, g_window, g_cfg.reserved);
+}
+
 static efi_status shim_allocate_pages(int type, int mem_type, uint64_t pages, uint64_t *addr)
 {
     (void)mem_type;
-    if (!addr || pages == 0u)
+    if (!addr || !pages || pages > UINT64_MAX / 4096 || type < 0 || type > 2)
         return EFI_INVALID_PARAMETER;
     uint64_t bytes = pages * 4096ULL;
-    if (type == 2 /* AllocateAddress */) {
-        if ((*addr & 0xfffULL) != 0ULL)
+    if (type == 2) {
+        if (*addr & 4095)
             return EFI_INVALID_PARAMETER;
-        return EFI_SUCCESS;
+        efi_memory_descriptor map[CYBERT_MAP_MAX];
+        unsigned n = shim_map(map);
+        for (unsigned i = 0; i < n && !g_window.end; ++i) {
+            uint64_t start = map[i].phys_start;
+            struct cybert_range r = {start, start + map[i].pages * 4096};
+            if (map[i].type == EFI_CONVENTIONAL_MEM && cybert_contains(r, *addr, bytes)) {
+                g_window.start = *addr;
+                g_window.end = *addr + bytes;
+                return EFI_SUCCESS;
+            }
+        }
+        return EFI_NOT_FOUND;
     }
-    uint64_t p = (g_alloc_cur + 0xfffULL) & ~0xfffULL;
-    if (p + bytes > g_cfg.alloc_limit)
+    struct cybert_range pool = {g_cfg.alloc_base, g_cfg.alloc_limit};
+    uint64_t p = g_alloc_cur;
+    if ((p & 4095) || !cybert_contains(pool, p, bytes) ||
+        (type == 1 && p + bytes - 1 > *addr))
         return EFI_OUT_OF_RESOURCES;
-    g_alloc_cur = p + bytes;
-    *addr = p;
-    return EFI_SUCCESS;
+    efi_memory_descriptor map[CYBERT_MAP_MAX];
+    unsigned n = shim_map(map);
+    for (unsigned i = 0; i < n; ++i) {
+        uint64_t start = map[i].phys_start;
+        struct cybert_range r = {start, start + map[i].pages * 4096};
+        if (map[i].type == EFI_LOADER_DATA && cybert_contains(r, p, bytes)) {
+            g_alloc_cur = p + bytes;
+            *addr = p;
+            return EFI_SUCCESS;
+        }
+    }
+    return EFI_OUT_OF_RESOURCES;
 }
 
 static efi_status shim_free_pages(uint64_t addr, uint64_t pages)
 {
-    (void)addr; (void)pages;
+    if (g_window.end && addr == g_window.start) {
+        if (pages != (g_window.end - addr) / 4096)
+            return EFI_INVALID_PARAMETER;
+        g_window.start = g_window.end = 0;
+    }
     return EFI_SUCCESS;
 }
 
 static efi_status shim_allocate_pool(int type, uint64_t size, void **buf)
 {
     (void)type;
-    if (!buf || size == 0u)
+    if (!buf || size == 0u || size > UINT64_MAX - 4095)
         return EFI_INVALID_PARAMETER;
     uint64_t pages = (size + 4095ULL) / 4096ULL;
     uint64_t addr = 0;
@@ -328,67 +352,10 @@ static efi_status shim_get_memory_map(uint64_t *size, void *map, uint64_t *key,
     if (desc_ver)
         *desc_ver = 1u;
 
-    efi_memory_descriptor descs[6];
-    unsigned count = 0;
-
-    uint64_t dram_base = g_cfg.handoff->dram_base ? g_cfg.handoff->dram_base : 0x40000000ULL;
-    uint64_t dram_size = g_cfg.handoff->dram_size ? g_cfg.handoff->dram_size : 0x20000000ULL;
-    uint64_t dram_end = dram_base + dram_size;
-
-    /* Reserve stage1/FDT/ramoops/EFI shim below 0x58000000 */
-    uint64_t usable_start = dram_base + 0x18000000ULL;
-    if (usable_start > dram_end)
-        usable_start = dram_base;
-
-    if (usable_start > dram_base) {
-        descs[count++] = (efi_memory_descriptor){
-            EFI_LOADER_DATA, 0, dram_base, dram_base,
-            (usable_start - dram_base) / 4096ULL, EFI_MEMORY_WB
-        };
-    }
-
-    /* Reserve XNUP payload window [0xF0000000, 0xF4000000) and active FB */
-    uint64_t payload_base = 0xF0000000ULL;
-    uint64_t payload_end  = 0xF4000000ULL;
-    uint64_t fb_base = g_cfg.handoff->fb.phys_base;
-    uint64_t fb_size = g_cfg.handoff->fb.size ? ((g_cfg.handoff->fb.size + 0xfffULL) & ~0xfffULL) : 0x00d00000ULL;
-    uint64_t fb_end  = fb_base + fb_size;
-
-    uint64_t cur = usable_start;
-    if (payload_base >= cur && payload_end <= dram_end) {
-        if (payload_base > cur) {
-            descs[count++] = (efi_memory_descriptor){
-                EFI_CONVENTIONAL_MEM, 0, cur, cur,
-                (payload_base - cur) / 4096ULL, EFI_MEMORY_WB
-            };
-        }
-        descs[count++] = (efi_memory_descriptor){
-            EFI_RESERVED_MEM, 0, payload_base, payload_base,
-            (payload_end - payload_base) / 4096ULL, EFI_MEMORY_WB
-        };
-        cur = payload_end;
-    }
-
-    if (fb_base >= cur && fb_end <= dram_end) {
-        if (fb_base > cur) {
-            descs[count++] = (efi_memory_descriptor){
-                EFI_CONVENTIONAL_MEM, 0, cur, cur,
-                (fb_base - cur) / 4096ULL, EFI_MEMORY_WB
-            };
-        }
-        descs[count++] = (efi_memory_descriptor){
-            EFI_RESERVED_MEM, 0, fb_base, fb_base,
-            (fb_end - fb_base) / 4096ULL, EFI_MEMORY_WC
-        };
-        cur = fb_end;
-    }
-
-    if (dram_end > cur) {
-        descs[count++] = (efi_memory_descriptor){
-            EFI_CONVENTIONAL_MEM, 0, cur, cur,
-            (dram_end - cur) / 4096ULL, EFI_MEMORY_WB
-        };
-    }
+    efi_memory_descriptor descs[CYBERT_MAP_MAX];
+    unsigned count = shim_map(descs);
+    if (!count)
+        return EFI_INVALID_PARAMETER;
 
     uint64_t need = (uint64_t)count * sizeof(efi_memory_descriptor);
     if (*size < need || !map) {
@@ -536,12 +503,14 @@ int cybert_uefi_run_efi(const struct cybert_uefi_cfg *cfg,
         return -1;
 
     g_cfg.handoff = cfg->handoff;
+    g_cfg.reserved = cfg->reserved;
     g_cfg.fb = cfg->fb;
     g_cfg.uart_puts = cfg->uart_puts;
     g_cfg.alloc_base = cfg->alloc_base;
     g_cfg.alloc_limit = cfg->alloc_limit;
     g_cfg.max_stall_us = cfg->max_stall_us;
     g_cfg.use_hvc_psci = cfg->use_hvc_psci;
+    g_window.start = g_window.end = 0;
     g_alloc_cur = cfg->alloc_base;
     g_stall_total_us = 0ULL;
 

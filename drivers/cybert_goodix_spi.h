@@ -22,6 +22,7 @@
 #define GOODIX_SPI_MAX_DATA     24u /* fits in 32-byte MTK SPI FIFO */
 
 #define GOODIX_MAX_POINTS       10u
+#define GOODIX_REPORT_MAX_BYTES (10u + 8u * GOODIX_MAX_POINTS)
 #define GOODIX_PANEL_MAX_X      1220u
 #define GOODIX_PANEL_MAX_Y      2712u
 
@@ -41,7 +42,15 @@ int cybert_goodix_spi_read(const struct mt6897_spi_cfg *spi, uint32_t reg_addr,
                            uint8_t *out, size_t len);
 int cybert_goodix_spi_check_pid(const struct mt6897_spi_cfg *spi);
 
-/* Parse a Goodix Berlin-D touch event packet (8B header + N*8B point records). */
+/* Read a report without acknowledging it. Returns length or -1. Discard
+ * partial output on error. Pass successful reads to the parser for body
+ * checksum and contact validation. The caller supplies the report address. */
+int cybert_goodix_spi_report(const struct mt6897_spi_cfg *spi, uint32_t reg,
+                             uint8_t *pkt, size_t capacity);
+
+/* Berlin-D model: 8-byte header, N records of 8 bytes and, for N > 0,
+ * a 2-byte checksum. The high nibble is the contact ID, low nibble the kind.
+ * Non-touch reports and stylus records produce no finger points. */
 int cybert_goodix_parse_frame(const uint8_t *pkt, size_t pkt_len,
                               struct goodix_touch_frame *out);
 

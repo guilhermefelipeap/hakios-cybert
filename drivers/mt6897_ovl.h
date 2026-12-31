@@ -46,6 +46,9 @@ uint64_t mt6897_ovl_read_fb_addr(const struct mt6897_ovl_layout *l);
 int mt6897_ovl_read_l0_size(const struct mt6897_ovl_layout *l,
                             uint32_t *out_w, uint32_t *out_h);
 
+/* Read the same 16-bit byte pitch field used by mt6897_ovl_flip_l0. */
+uint32_t mt6897_ovl_read_l0_pitch(const struct mt6897_ovl_layout *l);
+
 /* Update L0 framebuffer physical address (must be 64-byte aligned, non-zero). */
 int mt6897_ovl_flip_l0(const struct mt6897_ovl_layout *l, uint64_t fb_pa,
                        uint32_t stride_bytes);

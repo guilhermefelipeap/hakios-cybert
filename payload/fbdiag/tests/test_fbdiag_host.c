@@ -104,6 +104,14 @@ static void test_fdt_mini(void)
     put_be64(preg + 8, 0x80000ULL);
     emit_prop(&b, "reg", preg, 16);
     end_node(&b);
+    begin_node(&b, "vendor@a0000001");
+    uint8_t vendor[32];
+    put_be64(vendor, 0xa0000001ULL);
+    put_be64(vendor + 8, 0x1000);
+    put_be64(vendor + 16, 0x180000000ULL);
+    put_be64(vendor + 24, 0x2000);
+    emit_prop(&b, "reg", vendor, sizeof(vendor));
+    end_node(&b);
     end_node(&b);
 
     begin_node(&b, "framebuffer@7e000000");
@@ -127,7 +135,10 @@ static void test_fdt_mini(void)
 
     uint8_t blob[2048];
     memset(blob, 0, sizeof(blob));
-    uint32_t off_struct = 40U;
+    uint32_t off_struct = 72U;
+    put_be32(blob + 16, 40);
+    put_be64(blob + 40, 0x91000000);
+    put_be64(blob + 48, 0x1234);
     uint32_t off_strings = off_struct + (uint32_t)b.slen;
     uint32_t total = off_strings + (uint32_t)b.strlen_used;
 
@@ -143,6 +154,16 @@ static void test_fdt_mini(void)
     struct fdt_summary s;
     assert(fdt_mini_parse(blob, &s) == 0);
     assert(s.valid == 1);
+    assert(!s.reserved.incomplete && s.reserved.count == 4);
+    assert(s.reserved.ranges[0].end == 0x91002000);
+    assert(fdt_can_stage(&s, 0x50000000, 0x2000000));
+    assert(!fdt_can_stage(&s, 0x90fff000, 0x2000));
+    assert(!fdt_can_stage(&s, 0x7e000000, 0x1000));
+    assert(!fdt_can_stage(&s, 0x340000000ULL, 1));
+    assert(!fdt_can_stage(&s, UINT64_MAX, 2));
+    assert(s.reserved.ranges[2].start == 0xa0000000);
+    assert(s.reserved.ranges[2].end == 0xa0002000);
+    assert(s.reserved.ranges[3].start == 0x180000000ULL);
     assert(s.totalsize == total);
     assert(strcmp(s.bootargs, "bootopt=64S3,32N2,64N2") == 0);
     assert(s.memory.found == 1);
@@ -157,6 +178,8 @@ static void test_fdt_mini(void)
     assert(s.fb.height == 2712U);
     assert(s.fb.stride == 1220U * 4U);
 
+    put_be64(blob + 48, UINT64_MAX);
+    assert(!fdt_mini_parse(blob, &s) && s.reserved.incomplete);
     /* Reject bad magic */
     blob[0] = 0x00;
     assert(fdt_mini_parse(blob, &s) == -1);

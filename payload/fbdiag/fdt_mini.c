@@ -96,6 +96,17 @@ enum node_kind {
     NODE_FB_CANDIDATE
 };
 
+static void reserve(struct fdt_reservations *r, uint64_t base, uint64_t size)
+{
+    if (!size || r->count >= FDT_MAX_RESERVED || size > UINT64_MAX - base ||
+        base + size > UINT64_MAX - 4095) {
+        r->incomplete = 1;
+        return;
+    }
+    r->ranges[r->count].start = base & ~4095ULL;
+    r->ranges[r->count++].end = (base + size + 4095) & ~4095ULL;
+}
+
 int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
 {
     zero_mem(out, sizeof(*out));
@@ -115,8 +126,25 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
 
     if (totalsize < 40U || off_struct >= totalsize || off_strings >= totalsize)
         return -1;
-    if (size_struct == 0 || off_struct + size_struct > totalsize)
-        size_struct = totalsize - off_struct;
+    if (!size_struct || size_struct > totalsize - off_struct)
+        return -1;
+
+    uint32_t pos = be32(b + 16);
+    if (pos < 40 || (pos & 7))
+        out->reserved.incomplete = 1;
+    else {
+        for (;;) {
+            if (pos > off_struct || off_struct - pos < 16) {
+                out->reserved.incomplete = 1;
+                break;
+            }
+            uint64_t base = be64(b + pos), size = be64(b + pos + 8);
+            if (!base && !size)
+                break;
+            reserve(&out->reserved, base, size);
+            pos += 16;
+        }
+    }
 
     out->valid = 1;
     out->totalsize = totalsize;
@@ -130,7 +158,8 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
     enum node_kind stack[16];
     uint32_t addr_cells[16];
     uint32_t size_cells[16];
-    int depth = 0;
+    int depth = 0, finished = 0;
+    int dynamic = 0, fixed = 0;
 
     /* Per-node temporary state for simple-framebuffer / pstore */
     uint64_t cur_reg_base = 0, cur_reg_size = 0;
@@ -146,6 +175,7 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
         if (tok == FDT_NOP) {
             continue;
         } else if (tok == FDT_END) {
+            finished = depth == 0;
             break;
         } else if (tok == FDT_BEGIN_NODE) {
             const char *name = (const char *)p;
@@ -175,6 +205,7 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
                     else if (str_starts_with(name, "framebuffer"))
                         kind = NODE_FB_CANDIDATE;
                 } else if (parent == NODE_RESERVED_MEM) {
+                    dynamic = fixed = 0;
                     if (str_contains(name, "ramoops") || str_contains(name, "pstore") ||
                         str_contains(name, "mrdump"))
                         kind = NODE_PSTORE_CANDIDATE;
@@ -197,6 +228,10 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
             }
             depth++;
         } else if (tok == FDT_END_NODE) {
+            if (depth <= 0)
+                return -1;
+            if (depth == 3 && stack[1] == NODE_RESERVED_MEM && dynamic && !fixed)
+                out->reserved.incomplete = 1;
             if (depth > 0 && depth <= 16) {
                 if (cur_is_pstore && cur_has_reg && !out->pstore.found) {
                     out->pstore.base = cur_reg_base;
@@ -220,18 +255,45 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
             uint32_t plen = be32(p);
             uint32_t nameoff = be32(p + 4);
             p += 8;
-            if (p + plen > end)
+            if (plen > (size_t)(end - p) || plen > UINT32_MAX - 3 ||
+                ((plen + 3u) & ~3u) > (size_t)(end - p))
                 break;
             const uint8_t *val = p;
             p += (plen + 3U) & ~3U;
 
-            if (depth <= 0 || depth > 16 || nameoff >= strings_max)
+            if (depth <= 0 || nameoff >= strings_max)
+                return -1;
+            if (depth > 16)
                 continue;
+            uint32_t stop = nameoff;
+            while (stop < strings_max && strings[stop])
+                ++stop;
+            if (stop == strings_max)
+                return -1;
             const char *pname = strings + nameoff;
             int idx = depth - 1;
             enum node_kind kind = stack[idx];
             uint32_t pac = (idx > 0) ? addr_cells[idx - 1] : 2U;
             uint32_t psc = (idx > 0) ? size_cells[idx - 1] : 2U;
+
+            if (kind == NODE_RESERVED_MEM && str_eq(pname, "ranges") && plen)
+                out->reserved.incomplete = 1;
+            if (idx == 2 && stack[1] == NODE_RESERVED_MEM) {
+                if (str_eq(pname, "size"))
+                    dynamic = 1;
+                if (str_eq(pname, "reg")) {
+                    uint32_t step = (pac + psc) * 4;
+                    if (!plen || pac < 1 || pac > 2 || psc < 1 || psc > 2 || plen % step)
+                        return -1;
+                    for (uint32_t off = 0; off < plen; off += step) {
+                        uint64_t base, size;
+                        if (read_reg_pair(val + off, step, pac, psc, &base, &size))
+                            return -1;
+                        reserve(&out->reserved, base, size);
+                    }
+                    fixed = 1;
+                }
+            }
 
             if (str_eq(pname, "#address-cells") && plen == 4) {
                 addr_cells[idx] = be32(val);
@@ -256,7 +318,7 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
                     out->memory.size = rs;
                     out->memory.found = 1;
                 }
-            } else if (str_eq(pname, "compatible") && plen > 0) {
+            } else if (str_eq(pname, "compatible") && plen > 0 && !val[plen-1]) {
                 const char *c = (const char *)val;
                 if (str_contains(c, "simple-framebuffer"))
                     cur_is_fb = 1;
@@ -276,6 +338,9 @@ int fdt_mini_parse(const void *fdt, struct fdt_summary *out)
             break;
         }
     }
+
+    if (!finished)
+        return -1;
 
     /* Fall back to MediaTek LK /chosen/atag,videolfb-fb_base_{l,h} if no simple-framebuffer.
      * Validate strictly inside MT6897 DRAM [0x40000000, 0x340000000) to avoid aborts. */
