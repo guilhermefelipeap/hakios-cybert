@@ -21,7 +21,7 @@ BOOT = ROOT.parent / "upstream/hakios-xnu-kernel/arch/arm64/boot"
 IMAGES = ROOT / "loader/mt6897/build/ios27-offline"
 
 
-def run(cpus, boot, images, control=False, panel=False, interactive=False, goodix=False):
+def run(cpus, boot, images, control=False, panel=False, interactive=False, goodix=False, compositor=False):
     affinity = "" if control else " vmcomp_ecluster=0 vmcomp_threads=2"
     logs = ROOT / "logs"
     logs.mkdir(exist_ok=True)
@@ -42,6 +42,9 @@ def run(cpus, boot, images, control=False, panel=False, interactive=False, goodi
         if panel:
             import cybert_panel
             root = cybert_panel.build(work, boot, env, goodix)
+        elif compositor:
+            import cybert_guest_compositor
+            root = cybert_guest_compositor.build(work, boot, env)
         sp.run(["python3", boot / "mkpayload.py", "-o", "payload.bin",
                 f"kernel={images}/kernel.bin", f"ramdisk={root}",
                 f"--cmdline=-v cpus={cpus} rd=md0 serial=3 console_screen=1 virtio_input=1{affinity}"],
@@ -68,6 +71,8 @@ def run(cpus, boot, images, control=False, panel=False, interactive=False, goodi
                 send(tx, rx, "qmp_capabilities")
                 if panel:
                     return cybert_panel.exercise(proc, tx, rx, log, work, out, interactive, goodix)
+                if compositor:
+                    return cybert_guest_compositor.exercise(proc, tx, rx, log, work, out, cpus)
                 injected = False
                 deadline = time.monotonic() + 90
                 commands = iter((b"sysctl hw.ncpu hw.activecpu hw.memsize hw.pagesize kern.osrelease",
@@ -160,5 +165,8 @@ if __name__ == "__main__":
     parser.add_argument("--panel", action="store_true", help="Test the interactive diagnostic panel")
     parser.add_argument("--window", action="store_true", help="Open the panel in a GTK window")
     parser.add_argument("--goodix", action="store_true", help="Panel with synthetic Berlin-D contacts")
+    parser.add_argument("--compositor", action="store_true", help="Guest CPU compositor and virtual display pixel test")
     args = parser.parse_args()
-    run(args.cpus, args.boot.resolve(), args.images.resolve(), args.control, args.panel or args.window or args.goodix, args.window, args.goodix)
+    if args.compositor and (args.panel or args.window or args.goodix):
+        parser.error("--compositor is a separate diagnostic mode")
+    run(args.cpus, args.boot.resolve(), args.images.resolve(), args.control, args.panel or args.window or args.goodix, args.window, args.goodix, args.compositor)

@@ -57,6 +57,7 @@ clean:
 
 .PHONY: test-cybert test-stage1-xnu audit-dtb
 test-cybert: test
+	python3 -B tools/test_cybert_guest_compositor.py
 	python3 -B tools/test_cybert_ios27.py
 	python3 -B tools/test_qemu_serial.py
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
@@ -66,6 +67,10 @@ test-cybert: test
 CPUS ?= 4
 test-stage1-xnu:
 	python3 -B tools/test_stage1_xnu.py --cpus $(CPUS)
+
+.PHONY: test-guest-compositor
+test-guest-compositor:
+	python3 -B tools/test_stage1_xnu.py --compositor --cpus $(CPUS)
 
 audit-dtb:
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
