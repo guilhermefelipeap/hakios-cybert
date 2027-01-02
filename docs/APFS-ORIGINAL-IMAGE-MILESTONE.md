@@ -87,3 +87,30 @@ The probe reported `all_file_samples_match: true`, `panic: false`, and exit 0;
 all source input SHA-256 checks passed afterward. This repeatable result confirms
 sampled reads of original executable files **as data only**, not execution,
 cryptographic identity proof, ABI compatibility, or installation readiness.
+
+## Consolidated storage and diagnostic runtime checkpoint (2027-01-02)
+
+- Original volume traversal: 521,072 directory entries, 258,559 directories,
+  259,772 regular-file entries, 2,741 symbolic links, and zero other entries.
+  The census checked 58,232 metadata-block checksums with zero bad results.
+- Independent inode accounting found 228,988 unique regular file IDs, equal
+  to the superblock count. The 30,784 additional file references were accounted
+  for by 5,615 multiply referenced IDs; every observed link count matched.
+  No repeated directory references or unreadable multiply referenced IDs were
+  observed. This explains the count discrepancy without inferring corruption.
+- A repeated eight-CPU QEMU diagnostic run mounted the raw APFS read-only;
+  read-only private mappings of the original launchd and dyld agreed with
+  normal reads. The diagnostic program exchanged 128 Mach messages with
+  itself and completed its eight-thread test. The run exited 0 without an
+  observed panic; its input SHA-256 checks passed afterward.
+- Static indexing found all ten direct launchd dependencies (including weak
+  dependencies) in the original dyld cache, with matching install names and
+  declared minimum versions. This is not runtime dependency resolution.
+
+The storage checkpoint is complete within the above scope. It does not
+establish full data integrity, an authenticated seal, a valid Apple boot trust
+chain, or readiness for physical installation. Earlier original launchd
+experiments stopped at the missing AMFI service; the current diagnostic kernel
+uses upstream security stand-ins, not equivalent authenticated Apple services.
+No verification bypass, flash, or original executable change was made in this
+checkpoint. Further storage counts do not address that boot blocker.
