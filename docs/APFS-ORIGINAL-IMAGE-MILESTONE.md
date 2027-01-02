@@ -52,3 +52,21 @@ mount or file read. The next checkpoint is a read-only mount and comparison
 of a known file against the local source. No original userland was executed
 in this storage test; runtime PAC, Apple trust and device installation remain
 unverified.
+
+## Validated original APFS mount and file read (2027-01-02)
+
+The subsequent isolated socket-console test mounted the original System-role
+volume on `/mnt` through `/dev/rvblk0` with the backing image attached read-only.
+All eight virtual CPUs were ready; the diagnostic shell ran without an observed
+panic. The guest reported 228,988 files, 258,559 directories, and 2,259,107 used
+4 KiB blocks. A guest read of `System/Library/CoreServices/SystemVersion.plist`
+returned 571 bytes and FNV-1a `aca36b16d6034fbd`, matching the independently
+extracted local reference (iOS 27.2, build 24B119). QEMU and the socket probe
+both exited with status 0. All input SHA-256 checks passed after the test.
+
+This demonstrates a read-only mount and sampled file read from the original
+restore volume, not full filesystem integrity or cryptographic authentication.
+FNV-1a is a noncryptographic comparison, and the running PID 1 remained the
+project's diagnostic program on `md0`. No original program was executed from
+the mounted volume. Runtime PAC, Apple trust, full installed volume topology,
+and physical-device installation are not verified.
