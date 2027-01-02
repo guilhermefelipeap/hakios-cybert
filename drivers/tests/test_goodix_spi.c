@@ -51,7 +51,7 @@ int main(void)
     pkt[6] = (uint8_t)(hsum & 0xffu);
     pkt[7] = (uint8_t)(hsum >> 8);
 
-    pkt[8] = 0x01u; /* finger id 1 */
+    pkt[8] = 0x10u; /* finger id 1 */
     pkt[10] = (uint8_t)(610u & 0xffu);
     pkt[11] = (uint8_t)(610u >> 8);
     pkt[12] = (uint8_t)(1356u & 0xffu);

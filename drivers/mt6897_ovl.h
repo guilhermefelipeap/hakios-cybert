@@ -5,8 +5,7 @@
  *   OVL0: 0x14402000 (two-pipe OVL flipping proven on TB375FC).
  *
  * Supports:
- *   - Reading back the active LK framebuffer physical address from OVL L0
- *     (useful when LK does not populate a simple-framebuffer FDT node).
+ *   - Reading back the raw OVL L0 device address (not necessarily a CPU PA).
  *   - Updating L0 framebuffer address, pitch, and source dimensions for
  *     GOP-style double-buffered page flips.
  *
@@ -33,21 +32,26 @@ struct mt6897_ovl_layout {
     uint32_t  roi_size_off;  /* DISP_REG_OVL_ROI_SIZE (H<<16 | W) */
     uint32_t  l0_srcsize;    /* DISP_REG_OVL_L0_SRC_SIZE (H<<16 | W) */
     uint32_t  l0_pitch;      /* DISP_REG_OVL_L0_PITCH (stride bytes) */
-    uint32_t  l0_addr;       /* DISP_REG_OVL_L0_ADDR (phys addr low 32b) */
-    uint32_t  l0_addr_msb;   /* DISP_REG_OVL_L0_ADDR_MSB (phys addr high bits, 0 if unused) */
+    uint32_t  l0_addr;       /* DISP_REG_OVL_L0_ADDR (device addr low 32b) */
+    uint32_t  l0_addr_msb;   /* DISP_REG_OVL_L0_ADDR_MSB (device addr high bits, 0 if unused) */
 };
 
 extern const struct mt6897_ovl_layout mt6897_ovl0_default_layout;
 
-/* Read-only: return active L0 framebuffer physical address (0 if invalid). */
+/* Read-only: raw L0 device address (0 if invalid). Never a CPU PA proof. */
 uint64_t mt6897_ovl_read_fb_addr(const struct mt6897_ovl_layout *l);
 
 /* Read-only: return active L0 width/height from SRC_SIZE register. */
 int mt6897_ovl_read_l0_size(const struct mt6897_ovl_layout *l,
                             uint32_t *out_w, uint32_t *out_h);
 
-/* Update L0 framebuffer physical address (must be 64-byte aligned, non-zero). */
-int mt6897_ovl_flip_l0(const struct mt6897_ovl_layout *l, uint64_t fb_pa,
+/* Read the same 16-bit byte pitch field used by mt6897_ovl_flip_l0. */
+uint32_t mt6897_ovl_read_l0_pitch(const struct mt6897_ovl_layout *l);
+
+/* Raw register primitive. Caller must independently establish translation,
+ * cache maintenance, register layout and scanout lifetime before any real use.
+ * The device address is not a CPU physical or virtual address. */
+int mt6897_ovl_flip_l0(const struct mt6897_ovl_layout *l, uint64_t device_addr,
                        uint32_t stride_bytes);
 
 #endif /* MT6897_OVL_H */

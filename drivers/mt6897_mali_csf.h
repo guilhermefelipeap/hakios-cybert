@@ -66,6 +66,21 @@ struct mt6897_mali_info {
     uint8_t  shader_core_count;
 };
 
+/* Read-only assessment of a previously collected snapshot.
+ * READY means the observed blocks report ready; it does not imply that
+ * firmware loading, queues, MMU mappings or rendering have been validated.
+ */
+enum mt6897_mali_readiness {
+    MT6897_MALI_UNAVAILABLE = 0,
+    MT6897_MALI_INCONSISTENT,
+    MT6897_MALI_WAITING,
+    MT6897_MALI_MCU_FAULT,
+    MT6897_MALI_BLOCKS_READY
+};
+
+enum mt6897_mali_readiness mt6897_mali_csf_assess(
+    const struct mt6897_mali_info *info);
+
 int mt6897_mali_csf_probe(uintptr_t gpu_base, struct mt6897_mali_info *out);
 int mt6897_mali_csf_is_valhall_csf(uint32_t gpu_id);
 

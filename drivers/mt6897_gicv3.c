@@ -59,6 +59,14 @@ int mt6897_gicr_wake_cpu(uintptr_t gicr_base, unsigned cpu, unsigned poll_limit)
     return -1;
 }
 
+int mt6897_gicd_spi_intid(unsigned dt_spi, unsigned max_irqs, unsigned *intid)
+{
+    if (!intid || dt_spi > 987u || max_irqs > 1020u || dt_spi + 32u >= max_irqs)
+        return -1;
+    *intid = dt_spi + 32u;
+    return 0;
+}
+
 int mt6897_gicd_enable_spi(uintptr_t gicd_base, unsigned irq)
 {
     if (gicd_base == 0 || irq < 32u || irq >= 1020u)

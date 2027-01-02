@@ -49,6 +49,10 @@ struct mt6897_gicv3_info {
 int mt6897_gicd_init(uintptr_t gicd_base, unsigned poll_limit,
                      struct mt6897_gicv3_info *out);
 int mt6897_gicr_wake_cpu(uintptr_t gicr_base, unsigned cpu, unsigned poll_limit);
+/* DT SPI index 0 corresponds to architectural INTID 32. No MMIO access.
+ * max_irqs is the exclusive INTID bound reported by mt6897_gicd_init. */
+int mt6897_gicd_spi_intid(unsigned dt_spi, unsigned max_irqs, unsigned *intid);
+/* irq below denotes an architectural INTID, never a raw DT SPI index. */
 int mt6897_gicd_enable_spi(uintptr_t gicd_base, unsigned irq);
 int mt6897_gicd_disable_spi(uintptr_t gicd_base, unsigned irq);
 int mt6897_gicr_enable_ppi(uintptr_t gicr_base, unsigned cpu, unsigned irq);

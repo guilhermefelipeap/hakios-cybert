@@ -50,21 +50,31 @@ int mt6897_ovl_read_l0_size(const struct mt6897_ovl_layout *l,
     return 0;
 }
 
-int mt6897_ovl_flip_l0(const struct mt6897_ovl_layout *l, uint64_t fb_pa,
+uint32_t mt6897_ovl_read_l0_pitch(const struct mt6897_ovl_layout *l)
+{
+    if (!l || !l->base || !l->l0_pitch)
+        return 0;
+    return mt6897_mmio_read32(l->base + l->l0_pitch) & 0xffffu;
+}
+
+int mt6897_ovl_flip_l0(const struct mt6897_ovl_layout *l, uint64_t device_addr,
                        uint32_t stride_bytes)
 {
-    if (!l || l->base == 0 || fb_pa == 0ULL)
+    if (!l || l->base == 0 || !l->l0_pitch || !l->l0_addr || device_addr == 0ULL)
         return -1;
-    /* Framebuffer physical address must be 64-byte aligned and within 36-bit PA */
-    if ((fb_pa & 0x3fULL) != 0ULL || (fb_pa >> 36) != 0ULL)
+    /* Candidate device register encoding: 64-byte aligned, at most 36 bits. */
+    if ((device_addr & 0x3fULL) != 0ULL || (device_addr >> 36) != 0ULL)
+        return -1;
+    /* A layout without an MSB register cannot represent a >32-bit address. */
+    if (!l->l0_addr_msb && (device_addr >> 32) != 0ULL)
         return -1;
     if (stride_bytes < 64u || (stride_bytes & 0x3u) != 0u || stride_bytes > 0xffffu)
         return -1;
 
     mt6897_mmio_write32(l->base + l->l0_pitch, stride_bytes & 0xffffu);
-    mt6897_mmio_write32(l->base + l->l0_addr, (uint32_t)(fb_pa & 0xffffffffULL));
+    mt6897_mmio_write32(l->base + l->l0_addr, (uint32_t)(device_addr & 0xffffffffULL));
     if (l->l0_addr_msb != 0u) {
-        uint32_t hi = (uint32_t)((fb_pa >> 32) & 0x0fu);
+        uint32_t hi = (uint32_t)((device_addr >> 32) & 0x0fu);
         mt6897_mmio_write32(l->base + l->l0_addr_msb, hi);
     }
     mt6897_mmio_barrier();
