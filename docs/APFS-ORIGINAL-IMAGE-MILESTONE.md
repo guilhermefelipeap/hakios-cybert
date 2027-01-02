@@ -36,6 +36,19 @@ container. Its roles are not counted as System-container roles.
 Six unit tests passed, covering raw-versus-UDIF format identification, malformed
 geometry, misleading names, missing/bad metadata, and the distinction between
 role/seal flags and verified trust. The auditor also ran successfully on local
-diagnostic and original APFS images. The next step is a QEMU-only read-only
-VirtIO storage experiment for the large original container; that experiment
-has not yet been validated. Nothing in this checkpoint writes a physical device.
+diagnostic and original APFS images. Nothing in this checkpoint writes a physical device.
+
+## Validated QEMU storage discovery
+
+A subsequent local QEMU test with the adapted ARM64e kernel and eight virtual
+CPUs reached `CYBERT SMP READY: 8/8 (RRRRRRRR)` and diagnostic PID 1, without
+an observed panic. A single raw image was attached read-only through VirtIO;
+the guest reported `/dev/rvblk0`, 19,181,568 sectors of 512 bytes, exactly
+9,820,962,816 bytes. The input SHA-256 checks passed after QEMU stopped.
+The diagnostic session ended at the configured timeout (124).
+
+This verifies transport discovery and capacity, not a successful filesystem
+mount or file read. The next checkpoint is a read-only mount and comparison
+of a known file against the local source. No original userland was executed
+in this storage test; runtime PAC, Apple trust and device installation remain
+unverified.
