@@ -102,3 +102,13 @@ test-goodix-events:
 
 test-goodix-panel: test-goodix-events
 	python3 -B tools/test_stage1_xnu.py --goodix --cpus $(CPUS)
+
+.PHONY: test-dma-alloc
+test-cybert: test-dma-alloc
+test-dma-alloc:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -Wall -Wextra -Werror drivers/tests/test_display_dma.c drivers/cybert_display_dma.c drivers/cybert_presenter.c -o "$$tmp/dma"; \
+	"$$tmp/dma"; \
+	clang++ -Wall -Wextra -Werror kernel/cybert/tests/test_dma_alloc_probe.cpp -o "$$tmp/alloc"; \
+	"$$tmp/alloc"
+	python3 -B tools/test_prepare_xnu_dma_alloc_probe.py
