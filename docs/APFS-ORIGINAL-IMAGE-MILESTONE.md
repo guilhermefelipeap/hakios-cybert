@@ -70,3 +70,20 @@ FNV-1a is a noncryptographic comparison, and the running PID 1 remained the
 project's diagnostic program on `md0`. No original program was executed from
 the mounted volume. Runtime PAC, Apple trust, full installed volume topology,
 and physical-device installation are not verified.
+
+## Validated multi-file read (2027-01-02)
+
+The same eight-CPU diagnostic boot and read-only mount were repeated successfully.
+The fixed-command console probe compared three files with the local extracted
+reference. All byte counts and noncryptographic FNV-1a values matched:
+
+| Sample | Bytes | FNV-1a |
+| --- | ---: | --- |
+| `SystemVersion.plist` | 571 | `aca36b16d6034fbd` |
+| `/sbin/launchd` | 639568 | `508f70305de35d84` |
+| `/usr/lib/dyld` | 1446480 | `1d0a68acdab147ae` |
+
+The probe reported `all_file_samples_match: true`, `panic: false`, and exit 0;
+all source input SHA-256 checks passed afterward. This repeatable result confirms
+sampled reads of original executable files **as data only**, not execution,
+cryptographic identity proof, ABI compatibility, or installation readiness.
