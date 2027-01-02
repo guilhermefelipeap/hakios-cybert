@@ -1,5 +1,16 @@
 # Status
 
+> **Current recovery warning (2026-12-31):** Android reports slot A active. Read hashes of boot_b, init_boot_b and vendor_boot_b match zero-filled partitions. Slot B is not a verified recovery target. Historical flash/restore instructions below are suspended; do not execute them until recovery is reviewed. See [current recovery review](SLOT-RECOVERY-2026-12-31.md).
+
+## Boot route clarification
+
+The recorded LK fastboot probe and the later timer-only probe returned
+`command is not implemented!`. The image transfer alone does not confirm
+execution. Physical successes below are historical project reports and
+involved boot_a / vbmeta_a changes according to this file. Current partition
+contents and active slot have not been independently verified in this session.
+See BOOT-ROUTE.md and PHASE2-RUNBOOK.md before any device operation.
+
 | Area | State |
 | --- | --- |
 | Device inventory | Complete: XT2507-1 RETBR, A171VVH.36-27, PVT; bootloader unlocked by owner (2026-12-29) |
@@ -30,10 +41,11 @@
 - drivers/ -- 15 real AArch64 freestanding drivers + 23 host test suites
 - docs/PHASE2-RUNBOOK.md -- safe owner-executed checklist for first read-only + `fastboot boot` RAM run
 
-Current state: maximum off-device preparation and CI verification complete
-(13 real AArch64 drivers, 21 host tests, `fbdiag` with GICv3/timer/PNG
-screenshot and `stage1` with 4-core SMP PSCI booting in QEMU AArch64 CI,
-`boot_fbdiag_avb.img` artifact published by CI). Bootloader unlocked by
-the owner, exact stock firmware (`A171VVH.36-27`) archived locally on PC,
-nothing flashed yet. Next milestone: first read-only check and RAM-only
-`fastboot boot` on the unlocked Edge 60 Pro per `docs/PHASE2-RUNBOOK.md`.
+Current state (2027-01-02): host tests and QEMU ARM64e milestones
+(Stage1 -> Mini-UEFI -> XNU 12377.121.6 -> APFS, display presenter,
+CPU compositor, Goodix timeout tracker, and unmapped DMA allocation +
+segment probes) are active and documented. Physical-device flashing and
+slot switching remain suspended until slot B recovery is independently
+verified (see [SLOT-RECOVERY-2026-12-31.md](SLOT-RECOVERY-2026-12-31.md)).
+All next milestones stay on host/QEMU (`IOMapper` / DMA domain mapping
+provider, cache coherence, and display-completion verification).

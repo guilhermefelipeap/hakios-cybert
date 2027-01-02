@@ -1,5 +1,7 @@
 # Boot route research for cybert (2026-12-28)
 
+> **Current recovery warning (2026-12-31):** Android reports slot A active. Read hashes of boot_b, init_boot_b and vendor_boot_b match zero-filled partitions. Slot B is not a verified recovery target. Historical flash/restore instructions below are suspended; do not execute them until recovery is reviewed. See [current recovery review](SLOT-RECOVERY-2026-12-31.md).
+
 Research and off-device design. Nothing from this project has been
 flashed to the phone. Update (2026-12-29): the owner unlocked the
 bootloader and downloaded the exact `A171VVH.36-27` stock firmware
@@ -87,8 +89,15 @@ Verified directly on the owner's unlocked XT2507-1 RETBR in LK fastboot
 - `max-download-size`: `268435456` (256 MiB)
 - `fastboot boot boot_fbdiag_avb.img`: transfer OK (16 KB), LK replies
   `(bootloader) command is not implemented!` — confirming `fastboot boot`
-  is not supported by Motorola MT6897 LK (same as TB375FC and malachite),
-  so `boot_a` replacement is the real entry path.
+  is not supported on the tested Motorola MT6897 LK build. This does not
+  establish a safe replacement partition. The active slot and recovery
+  state must be checked again before any write.
+
+The later 2026-12-31 timer-only probe also transferred successfully and
+returned the same bootloader message. The final host OKAY does not establish
+that the payload ran. No flash was requested in that probe. STATUS.md records
+earlier physical tests involving boot_a and vbmeta_a; their current contents
+remain unverified. Do not assume either slot is stock from these records.
 
 ## Open questions
 

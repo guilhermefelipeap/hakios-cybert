@@ -1,5 +1,7 @@
 # Recovery plan for cybert (draft, 2026-12-28)
 
+> **Current recovery warning (2026-12-31):** Android reports slot A active. Read hashes of boot_b, init_boot_b and vendor_boot_b match zero-filled partitions. Slot B is not a verified recovery target. Historical flash/restore instructions below are suspended; do not execute them until recovery is reviewed. See [current recovery review](SLOT-RECOVERY-2026-12-31.md).
+
 Adapted from the TB375FC recovery procedure
 (otti83/hackiOS-TB375FC-pub docs/RECOVERY.md), which succeeded on
 real MT6897 hardware. Nothing here has been run on the phone; this

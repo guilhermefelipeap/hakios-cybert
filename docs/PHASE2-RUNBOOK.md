@@ -1,5 +1,7 @@
 # Phase 2 Safe Runbook — Motorola Edge 60 Pro (`cybert`, XT2507-1)
 
+> **Current recovery warning (2026-12-31):** Android reports slot A active. Read hashes of boot_b, init_boot_b and vendor_boot_b match zero-filled partitions. Slot B is not a verified recovery target. Historical flash/restore instructions below are suspended; do not execute them until recovery is reviewed. See [current recovery review](SLOT-RECOVERY-2026-12-31.md).
+
 Executed **exclusively by the device owner** on the unlocked Edge 60 Pro
 (`A171VVH.36-27`, RETBR). Keep the exact stock firmware (`boot.img`,
 `vendor_boot.img`, etc.) in `C:\ProgramData\RSA\Download\RomFiles\...`
@@ -53,6 +55,13 @@ Confirm:
 ---
 
 ## Step 3 — First diagnostic run (RAM-only `fastboot boot`, zero flash writes)
+
+On the tested cybert LK, `fastboot boot` returned
+`(bootloader) command is not implemented!` after transfer. See
+BOOT-ROUTE.md. A final host OKAY does not prove execution. Skip repeated
+boot attempts on this build. The instructions below describe the original
+diagnostic path for a bootloader that implements the command. Any partition
+write requires a separate review of current slot, backups and recovery.
 
 1. Download the **`fbdiag-cybert-boot-v4`** artifact from the latest green
    GitHub Actions run (`guilhermefelipeap/hakios-cybert/actions`).

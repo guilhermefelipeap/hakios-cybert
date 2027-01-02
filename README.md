@@ -2,9 +2,22 @@
 
 **Open-source XNU / Darwin (`12377.121.6`)** + **APFS** + **`/sbin/launchd` (PID 1)** + **interactive 4-page `1220×2712` pOLED Dashboard** running bare-metal on a real **Motorola Edge 60 Pro (`cybert`, `XT2507-1 RETBR`, MediaTek Dimensity 8350 Extreme / `MT6897`, 12 GB LPDDR5X, 256 GB UFS 4.0)**.
 
-All on-device tests ran strictly on inactive **slot `a`** (`vbmeta_a` + `boot_a`) with **zero writes to UFS**; stock Android on **slot `b`** (`A171VVH.36-27`) remained **100% untouched** throughout bring-up. No Apple or Motorola proprietary binaries are included in this repository.
+Historical bring-up reports describe slot A tests and read-only UFS operations. The current slot A runs Android; slot B is not a verified recovery target. No Apple or Motorola proprietary binaries are included in this repository.
 
 **Contents:** [Status](#status) · [Latest verified metrics](#latest-verified-metrics) · [Repository layout](#repository-layout) · [Quick start (open-source)](#quick-start-open-source) · [Restore stock Android](#restore-stock-android) · [Open items](#open-items)
+
+## Off-device diagnostics
+
+[Stage1, XNU, APFS and the interactive panel](docs/STAGE1-XNU-QEMU.md) covers the
+Linux/WSL setup and the required sibling source tree. Run `make test` for the
+host tests, `make panel-preview` for an offline WebAssembly demo with sample
+data, or `make test-goodix-panel CPUS=4` for the 64-cell synthetic touch test
+on QEMU. The QEMU integration tests require local kernel and loader artifacts.
+
+The board test checks the OVL framebuffer pitch and 36-bit address range
+independently of the Mali shader, L2 and MCU status. Register reads are
+mocked. These checks establish neither GPU rendering nor physical touch
+operation. The diagnostic panel draws on the CPU.
 
 ## Status
 
@@ -73,25 +86,11 @@ sh loader/mt6897/build.sh \
   --with-payload /home/felli/xnu-build/payload-cybert.bin
 ```
 
-Flash strictly to inactive **slot `a`** (official Motorola `fastboot.exe` v35.0.2):
-
-```powershell
-$fb = "C:\Program Files\Software Fix\fastboot.exe"
-& $fb flash boot_a loader\mt6897\build\boot_xnu_cybert.img
-& $fb set_active a
-& $fb reboot
-```
+Physical-device flashing and slot switching are suspended pending the [current recovery review](docs/SLOT-RECOVERY-2026-12-31.md). Build and test off-device only.
 
 ## Restore stock Android
 
-```powershell
-$fb = "C:\Program Files\Software Fix\fastboot.exe"
-$rom = "C:\ProgramData\RSA\Download\RomFiles\CYBERT_G_SYS_A171VVH.36_27_subsidy_DEFAULT_regulatory_DEFAULT_cid50_CFC.xml"
-& $fb set_active b
-& $fb flash vbmeta_a "$rom\vbmeta.img"
-& $fb flash boot_a "$rom\boot.img"
-& $fb reboot
-```
+The previous slot B restoration procedure is no longer reliable. Android currently reports slot A active and three essential slot B partitions read as zero-filled. Review recovery evidence before any owner-approved intervention.
 
 ## Open items
 
