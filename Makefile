@@ -54,3 +54,75 @@ qemu: build
 
 clean:
 	rm -rf payload/fbdiag/build loader/mt6897/build
+
+.PHONY: test-cybert test-stage1-xnu audit-dtb
+test-cybert: test
+	python3 -B tools/test_cybert_ios27.py
+	python3 -B tools/test_qemu_serial.py
+	python3 -B tools/test_qemu_resident_probe.py
+	python3 -B tools/test_qemu_cpu_id.py
+	python3 -B tools/test_stage_ios27_boot_task.py
+	python3 -B tools/test_audit_ios27_security.py
+	python3 -B tools/test_inspect_ios27_job_signature.py
+	python3 -B tools/test_audit_ios27_trustcache.py
+	python3 -B tools/test_audit_ios27_kernel_abi.py
+	python3 -B tools/test_probe_arm64e_toolchain.py
+	python3 -B tools/test_probe_kernel_linker.py
+	python3 -B tools/test_audit_cybert_android_readiness.py
+	python3 -B tools/test_audit_cybert_live_memory.py
+	python3 -B tools/test_audit_cybert_raw_fdt.py
+	python3 -B tools/test_audit_cybert_display_fdt.py
+	python3 -B tools/test_audit_cybert_display_irqs.py
+	python3 -B tools/test_prepare_xnu_dma_alloc_probe.py
+	clang++ -Wall -Wextra -Werror -o /tmp/t_dma_alloc_probe kernel/cybert/tests/test_dma_alloc_probe.cpp
+	/tmp/t_dma_alloc_probe
+	python3 -B tools/test_audit_ios27_apfs_layout.py
+	python3 -B tools/test_cybert_guest_compositor.py
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -O2 -flto -fuse-ld=lld -Wall -Wextra -Werror tools/test_shim_memory.c -o "$$tmp/test-shim"; \
+	"$$tmp/test-shim"
+
+CPUS ?= 4
+test-stage1-xnu:
+	python3 -B tools/test_stage1_xnu.py --cpus $(CPUS)
+
+.PHONY: test-guest-compositor
+test-guest-compositor:
+	python3 -B tools/test_stage1_xnu.py --compositor --cpus $(CPUS)
+
+audit-dtb:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -Wall -Wextra -Werror tools/audit_dtb.c payload/fbdiag/fdt_mini.c -o "$$tmp/audit"; \
+	"$$tmp/audit" "$(DTB)"
+
+.PHONY: test-panel panel-window panel-preview
+test-panel:
+	python3 -B tools/test_stage1_xnu.py --panel --cpus $(CPUS)
+
+panel-window:
+	python3 -B tools/test_stage1_xnu.py --window --cpus $(CPUS)
+
+panel-preview:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	cp payload/fbdiag/fb_console.c "$$tmp/fb_console.inc"; \
+	clang-20 -O2 -Wall -Wextra -Werror -I"$$tmp" -Ipayload/fbdiag tools/panel/test_preview.c -o "$$tmp/preview"; \
+	"$$tmp/preview"
+	python3 -B tools/panel/build_preview.py
+
+.PHONY: test-goodix-events test-goodix-panel
+.PHONY: test-memory-map-ranges
+test-cybert: test-memory-map-ranges
+test-memory-map-ranges:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+		clang -std=c11 -Wall -Wextra -Werror tools/test_memory_map_ranges.c -o "$$tmp/test-map"; \
+		"$$tmp/test-map"
+test-cybert: test-goodix-events
+test-goodix-events:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -Wall -Wextra -Werror \
+		drivers/tests/test_goodix_events.c drivers/cybert_goodix_spi.c \
+		drivers/cybert_goodix_events.c -o "$$tmp/events"; \
+	"$$tmp/events"
+
+test-goodix-panel: test-goodix-events
+	python3 -B tools/test_stage1_xnu.py --goodix --cpus $(CPUS)

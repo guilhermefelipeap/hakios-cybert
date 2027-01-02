@@ -67,7 +67,7 @@ struct fbdiag_report {
     uint64_t fdt_ptr;
     uint32_t gicr_probed;
     uint64_t gicr_typer;
-    uint64_t ovl_fb_pa;
+    uint64_t ovl_fb_device_addr; /* raw OVL address; not a verified CPU PA */
     uint32_t ovl_w;
     uint32_t ovl_h;
     uint32_t qemu_gic_ok;
@@ -215,6 +215,10 @@ static void format_report(struct fbdiag_report *r)
     p = append_hex64(r->text, cap, p, r->fdt_ptr);
     p = append_str(r->text, cap, p, " SZ=");
     p = append_hex64(r->text, cap, p, r->fdt.totalsize);
+#ifdef FBDIAG_QEMU_PL011
+    p = append_str(r->text, cap, p, "\nVALID=");
+    p = append_hex64(r->text, cap, p, r->fdt.valid);
+#endif
     if (r->fdt.memory.found) {
         p = append_str(r->text, cap, p, "\nMEM=");
         p = append_hex64(r->text, cap, p, r->fdt.memory.base);
@@ -241,9 +245,9 @@ static void format_report(struct fbdiag_report *r)
         p = append_str(r->text, cap, p, "\nBOOTARGS=");
         p = append_str(r->text, cap, p, r->fdt.bootargs);
     }
-    if (r->ovl_fb_pa) {
+    if (r->ovl_fb_device_addr) {
         p = append_str(r->text, cap, p, "\nOVL_FB=");
-        p = append_hex64(r->text, cap, p, r->ovl_fb_pa);
+        p = append_hex64(r->text, cap, p, r->ovl_fb_device_addr);
         p = append_str(r->text, cap, p, " W=");
         p = append_hex64(r->text, cap, p, r->ovl_w);
         p = append_str(r->text, cap, p, " H=");

@@ -78,7 +78,7 @@ int pe_load_aarch64(const void *pe_raw, size_t pe_len,
     uint32_t hdr_size = rd32(opt + 60u);
     uint32_t num_rvas = rd32(opt + 108u);
 
-    if (img_size == 0u || hdr_size > pe_len || hdr_size > img_size)
+    if (img_size == 0u || img_size > 0x02000000u || hdr_size > pe_len || hdr_size > img_size)
         return -7;
 
     uint64_t load_base = target_base ? target_base : pref_base;

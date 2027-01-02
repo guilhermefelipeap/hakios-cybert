@@ -7,12 +7,14 @@
 
 #include <stdint.h>
 #include "handoff.h"
+#include "../../payload/fbdiag/fdt_mini.h"
 #include "../../payload/fbdiag/fb_console.h"
 
 typedef void (*cybert_puts_fn)(const char *s);
 
 struct cybert_uefi_cfg {
     const struct cybert_handoff *handoff;
+    const struct fdt_reservations *reserved;
     struct fb_console           *fb;        /* optional framebuffer console */
     cybert_puts_fn               uart_puts; /* optional UART echo (QEMU) */
     uint64_t                     alloc_base;
