@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cybert · Painel de diagnóstico</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef5ff;background:radial-gradient(ellipse at 70% 48%,#1b3641,#090f1b 62%);font:17px/1.55 system-ui,sans-serif}
+main{min-height:100svh;display:flex;align-items:center;justify-content:center;gap:clamp(36px,9vw,160px);padding:30px}
+section{max-width:375px}small{font:600 13px monospace;letter-spacing:2px;color:#56edc2}
+h1{font-size:clamp(40px,5vw,68px);line-height:1.05;letter-spacing:-.05em;margin:.38em 0}
+p{color:#adbed3}b{color:white}button{background:#56edc2;color:#0b1220;border:0;border-radius:12px;padding:12px 25px;font:600 16px system-ui;cursor:pointer}
+canvas{width:min(39vw,40svh);height:auto;border-radius:30px;box-shadow:0 0 0 7px #060911,0 0 0 9px #304458,0 28px 80px #0008;touch-action:none;cursor:crosshair}
+@media(max-width:720px){main{flex-direction:column;padding:26px 22px}canvas{width:min(82vw,35svh)}section{text-align:center}h1{font-size:36px}p{font-size:15px;margin:.7em 0}}
+</style>
+<main><section><small>HAKIOS / CYBERT</small><h1>Painel de diagnóstico</h1>
+<p>Prévia offline com dados de exemplo de uma VM de 4 CPUs. O painel não consulta o seu aparelho.</p>
+<p>Toque em <b>Testar</b> e arraste na grade. Cada área tocada fica marcada. Complete as 64 áreas ou toque em <b>Limpar</b> para recomeçar. Use <b>Voltar</b> ou a tecla <b>H</b> para retornar.</p>
+<button id="gpu">Gráficos</button> <button id="settings">Ajustes</button> <button id="home">Início</button> <button id="grid">Abrir grade</button>
+<p id="status" role="status">Carregando…</p></section>
+<canvas width="1125" height="2436" aria-label="Tela interativa do Cybert"></canvas></main>
+<script>
+const canvas=document.querySelector("canvas"), ctx=canvas.getContext("2d"), statusLine=document.getElementById("status");
+const bytes=Uint8Array.from(atob("WASM_BASE64"),ch=>ch.charCodeAt(0));
+WebAssembly.instantiate(bytes).then(({instance:{exports:api}})=>{
+ function draw(kind,x=0,y=0){
+  const offset=api.frame(kind,x,y);
+  if(!offset)return;
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(api.memory.buffer,offset,1125*2436*4),1125,2436),0,0);
+ }
+ let active=null;
+ function point(e,kind){
+  const r=canvas.getBoundingClientRect();
+  const scale=v=>Math.max(0,Math.min(65535,Math.floor(v*65536)));
+  draw(kind,scale((e.clientX-r.left)/r.width),scale((e.clientY-r.top)/r.height));
+ }
+ canvas.onpointerdown=e=>{if(active!==null)return; active=e.pointerId;canvas.setPointerCapture(active);point(e,1)};
+ canvas.onpointermove=e=>{if(active===e.pointerId)point(e,2)};
+ canvas.onpointerup=canvas.onpointercancel=e=>{if(active===e.pointerId){point(e,3);active=null}};
+ document.getElementById("home").onclick=()=>draw(4);
+ const openPage=(x,y)=>{draw(4);draw(1,Math.ceil(x*65536/1125),Math.ceil(y*65536/2436));draw(3,Math.ceil(x*65536/1125),Math.ceil(y*65536/2436))};
+ document.getElementById("gpu").onclick=()=>openPage(300,1980);
+ document.getElementById("settings").onclick=()=>openPage(800,1980);
+ document.getElementById("grid").onclick=()=>{draw(4);draw(1,32768,60800);draw(3,32768,60800)};
+ window.onkeydown=e=>{if(e.key.toLowerCase()==="h")draw(4)};
+ draw(0);statusLine.textContent="";
+}).catch(e=>{statusLine.textContent="Não foi possível iniciar o WebAssembly. "+e.message});
+</script></html>
