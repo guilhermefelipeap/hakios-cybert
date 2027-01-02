@@ -17,6 +17,9 @@
 
 extern int cybert_validate_memory_map(void);
 
+static uint32_t pitch = 0x10000u | 4992u;
+static uint32_t gpu_id = 0xb8a20000u, ready = 3u, l2_ready = 1u;
+static uint32_t mcu_status = MALI_MCU_STATUS_ENABLED;
 static uint32_t g_spmi_sta = PMIF_SWINF_FSM_IDLE;
 static uint32_t g_spmi_rdata;
 static uint32_t g_lvts_msr0 = LVTS_MSR_VALID_BIT | 50000u; /* 50 C */
@@ -35,13 +38,18 @@ uint32_t mt6897_mmio_read32(uintptr_t addr)
     if (addr == MT6897_LVTS_BASE + LVTS_MSR0_OFF) return g_lvts_msr0;
     if (addr == ovl->base + ovl->l0_addr)    return 0x7e000000u;
     if (addr == ovl->base + ovl->l0_addr_msb) return 0u;
+    if (addr == ovl->base + ovl->l0_pitch) return pitch;
     if (addr == ovl->base + ovl->l0_srcsize) return (CYBERT_PANEL_HEIGHT << 16) | CYBERT_PANEL_WIDTH;
     if (addr == spmi->base + spmi->swinf_sta)   return g_spmi_sta;
     if (addr == spmi->base + spmi->swinf_rdata) return g_spmi_rdata;
     if (addr == MT6897_UFSHCI_BASE + UFSHCI_REG_CAP) return 0x0107001fu;
     if (addr == MT6897_UFSHCI_BASE + UFSHCI_REG_VER) return 0x00000400u;
     if (addr == MT6897_UFSHCI_BASE + UFSHCI_REG_HCS) return UFSHCI_HCS_DP | UFSHCI_HCS_UCRDY;
-    if (addr == MT6897_MALI_GPU_BASE + MALI_GPU_ID) return 0xb8a20000u;
+    if (addr == MT6897_MALI_GPU_BASE + MALI_GPU_ID) return gpu_id;
+    if (addr == MT6897_MALI_GPU_BASE + MALI_SHADER_READY_LO) return ready;
+    if (addr == MT6897_MALI_GPU_BASE + MALI_L2_PRESENT_LO) return 1u;
+    if (addr == MT6897_MALI_GPU_BASE + MALI_L2_READY_LO) return l2_ready;
+    if (addr == MT6897_MALI_GPU_BASE + MALI_MCU_STATUS) return mcu_status;
     if (addr == MT6897_MALI_GPU_BASE + MALI_SHADER_PRESENT_LO) return 0x3fu;
     return 0u;
 }
@@ -74,10 +82,44 @@ int main(void)
     assert(st.gic_max_irqs == 512u);
     assert(st.timer_hz == 13000000ULL);
     assert(st.soc_temp_mc == 50000);
-    assert(st.fb_pa == 0x7e000000ULL && st.fb_w == 1220u && st.fb_h == 2712u);
+    assert(st.fb_device_addr == 0x7e000000ULL && st.fb_w == 1220u && st.fb_h == 2712u);
     assert(st.pmic_main_id == 0x6363u && st.pmic_sec_id == 0x6368u);
     assert(st.ufs_version == 0x00000400u);
     assert(st.gpu_shader_cores == 6u);
+    assert(st.gpu_id == 0xb8a20000 && st.gpu_shader_present == 0x3f);
+    assert(st.gpu_shader_ready == 3 && st.gpu_mcu_status == MALI_MCU_STATUS_ENABLED);
+
+    assert(st.fb_stride_bytes == 4992 && st.fb_span_bytes == 4992ull * 2712);
+    const unsigned gpu_flags = CYBERT_GRAPHICS_MCU_ON | CYBERT_GRAPHICS_SHADERS_ON |
+                               CYBERT_GRAPHICS_L2_ON;
+    assert(st.graphics_flags == (CYBERT_GRAPHICS_FB_LAYOUT | gpu_flags));
+    gpu_id = 0;
+    assert(!cybert_board_early_init(&st));
+    assert(st.graphics_flags == CYBERT_GRAPHICS_FB_LAYOUT);
+    assert(!(st.init_mask & CYBERT_INIT_GPU_PROBE) && !st.gpu_id);
+    gpu_id = 0xb8a20000u;
+    pitch = 4876;
+    assert(!cybert_board_early_init(&st));
+    assert(st.graphics_flags == gpu_flags && !st.fb_span_bytes);
+    pitch = 4992;
+    ready = 0x40;
+    assert(!cybert_board_early_init(&st));
+    assert(st.graphics_flags & CYBERT_GRAPHICS_BAD_MASK);
+    assert(!(st.graphics_flags & CYBERT_GRAPHICS_SHADERS_ON));
+    ready = 3;
+    l2_ready = 2;
+    assert(!cybert_board_early_init(&st));
+    assert(st.graphics_flags & CYBERT_GRAPHICS_BAD_MASK);
+    assert(!(st.graphics_flags & CYBERT_GRAPHICS_L2_ON));
+
+    ready = 0x3f;
+    l2_ready = 1;
+    assert(!cybert_board_early_init(&st));
+    assert(st.graphics_flags & CYBERT_GRAPHICS_BLOCKS_READY);
+    mcu_status = MALI_MCU_STATUS_FATAL;
+    assert(!cybert_board_early_init(&st));
+    assert(st.graphics_flags & CYBERT_GRAPHICS_MCU_FAULT);
+    assert(!(st.graphics_flags & CYBERT_GRAPHICS_BLOCKS_READY));
 
     /* 3. Verify thermal safety abort (>= 95 C) stops bring-up cleanly */
     g_lvts_msr0 = LVTS_MSR_VALID_BIT | 49100u; /* ~105 C */

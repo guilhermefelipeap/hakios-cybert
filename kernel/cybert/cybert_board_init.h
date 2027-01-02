@@ -29,18 +29,35 @@
 #define CYBERT_INIT_UFS_RO_OK   (1u << 6)
 #define CYBERT_INIT_GPU_PROBE   (1u << 7)
 
+/* Independent observations, never permission to submit work or flip buffers. */
+#define CYBERT_GRAPHICS_FB_LAYOUT  (1u << 0)
+#define CYBERT_GRAPHICS_MCU_ON     (1u << 1)
+#define CYBERT_GRAPHICS_SHADERS_ON (1u << 2)
+#define CYBERT_GRAPHICS_L2_ON      (1u << 3)
+#define CYBERT_GRAPHICS_BAD_MASK   (1u << 4)
+#define CYBERT_GRAPHICS_BLOCKS_READY (1u << 5)
+#define CYBERT_GRAPHICS_MCU_FAULT    (1u << 6)
+
 struct cybert_board_state {
     uint32_t init_mask;
     uint32_t gic_max_irqs;
     uint64_t timer_hz;
     int32_t  soc_temp_mc;
-    uint64_t fb_pa;
+    uint64_t fb_device_addr; /* raw OVL address, not CPU PA or proven IOVA */
     uint32_t fb_w;
     uint32_t fb_h;
     uint16_t pmic_main_id;
     uint16_t pmic_sec_id;
     uint32_t ufs_version;
     uint8_t  gpu_shader_cores;
+    uint32_t gpu_id;
+    uint32_t gpu_shader_present;
+    uint32_t gpu_shader_ready;
+    uint32_t gpu_mcu_status;
+    uint32_t gpu_l2_present, gpu_l2_ready;
+    uint32_t fb_stride_bytes;
+    uint64_t fb_span_bytes;
+    uint32_t graphics_flags;
 };
 
 /*
