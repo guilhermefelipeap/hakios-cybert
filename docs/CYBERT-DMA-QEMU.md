@@ -45,3 +45,36 @@ remain local. The next integration requires an independently verified
 display-domain mapping provider, map/unmap and TLB completion, quiescence
 and hardware cache/scanout validation. Do not program physical OVL registers
 from unmapped addresses or model descriptors.
+
+## 4 KiB subpage extension and SMP regression
+
+Owner-reported candidate `3c65eb9be0f4726ae06e4ee1c5455b86b0507c6f1b0d14052c7dbf4df13ec2b8`
+(20,564,080 bytes) passed the allocation, segment and 3,308-unit-per-buffer
+physical subpage/CPU sample markers twice (`PLSSc9Ei`, `WNbEcPjP`). The
+segment counts were 33/34 and 33/33 respectively. Both runs reached
+diagnostic PID 1 without a reported panic but only 1/8 CPUs reached RUNNING.
+The new candidate is not a full SMP pass. In the previously exported XNU
+source, stage 1 is written by the boot CPU before PSCI CPU_ON; stage 2 is
+reported by the secondary in arm_init_cpu. CPU_ON success and affinity ON
+do not establish entry into that C code. Compare input hashes and the
+QEMU-only secondary-context loader marker with FkzaxGDn before attributing
+the regression to kernel changes. Retest both kernels with the exact known
+good loader under identical settings. The local runner now preserves DMA
+assessment even if SMP fails, while returning a nonzero overall status.
+No additional runtime or physical hardware evidence has been collected.
+
+## Resolution: pinned QEMU SMP loader (2027-01-02)
+
+Comparing `inputs.sha256` isolated the cause to `LOADER_EFI`:
+
+- `FkzaxGDn` used `cybert-qemu-smp-loader-IOw543RJ/loader.efi` (`c48038da6f934b23d015649314a25cab788152500fbd68de82c841aceca47fe2`), emitting `pac: secondary context prepared for QEMU` and reaching `8/8 (RRRRRRRR)`.
+- `PLSSc9Ei` and `WNbEcPjP` fell back to `upstream/hakios-xnu-kernel/arch/arm64/boot/loader.efi` (`fe646807c8caf36f8e7374c7aa9ddfe5d94b13ef0a4eeb891053d50adf1f5daa`), missing that marker and stalling at `stage=1`.
+
+Retesting the exact `EPnAIXk1` kernel (`3c65eb9be0f4726ae06e4ee1c5455b86b0507c6f1b0d14052c7dbf4df13ec2b8`) with the pinned `IOw543RJ` loader passed both counts with zero panics and exit code `0`:
+
+- `cybert-qemu-arm64e-RSNJvcBN` (`CPUS=2`): `CYBERT SMP READY: 2/2 (RR)`, `front=33 back=34`, `SUBPAGES OK unit=4096 units_each=3308 cpu_rw=1 unmapped=1`, `boot/SMP=0 DMA=0`.
+- `cybert-qemu-arm64e-aVPR7vYB` (`CPUS=8`): `CYBERT SMP READY: 8/8 (RRRRRRRR)`, `front=33 back=34`, `SUBPAGES OK unit=4096 units_each=3308 cpu_rw=1 unmapped=1`, `boot/SMP=0 DMA=0`.
+
+The local QEMU runner now defaults to the `IOw543RJ` loader when present and enforces its SHA-256 for multi-CPU DMA probe runs (`ALLOW_UNPINNED_LOADER=1` overrides).
+
+Next QEMU milestone (emulated only, not physical MT6897 IOMMU): exercise a synthetic read-only VirtIO device transfer into XNU-allocated buffers, verify byte-exact content match and completion/cleanup, and repeat at 8 CPUs.
