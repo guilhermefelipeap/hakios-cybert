@@ -14,7 +14,7 @@ using vm_size_t = size_t;
 static constexpr unsigned PAGE_SIZE = 16384;
 static constexpr int kIODirectionInOut = 3, kIOReturnSuccess = 0, kIOMemoryMapperNone = 0;
 static int kernel_task, allocations, releases, pins, unpins, logs, fail_prepare;
-static bool alias_pages, success, wrong_segment, segment_success;
+static bool alias_pages, success, wrong_segment, segment_success, subpage_success, wrong_subpage, short_subpage;
 static struct hakios_board { const char *name; } test_board = {"qemu-virt"};
 static const struct hakios_board *hakios_board() { return &test_board; }
 static void *IOMalloc(size_t n) { return std::malloc(n); }
@@ -23,6 +23,7 @@ static void IOLog(const char *fmt, ...) {
     ++logs;
     if (strstr(fmt, "ALLOC")) success = strstr(fmt, "ALLOC OK") != nullptr;
     if (strstr(fmt, "SEGMENTS OK")) segment_success = true;
+    if (strstr(fmt, "SUBPAGES OK")) subpage_success = true;
 }
 
 class IOBufferMemoryDescriptor {
@@ -42,8 +43,9 @@ public:
     int complete() { ++unpins; return 0; }
     void release() { ++releases; std::free(data); delete this; }
     uint64_t getPhysicalSegment(uint64_t off, IOByteCount *got, int) {
-        *got = off < size ? PAGE_SIZE : 0;
-        return *got ? base + off : 0;
+        *got = off < size ? PAGE_SIZE - off % PAGE_SIZE : 0;
+        if (short_subpage && off % PAGE_SIZE == 4096) *got = 2048;
+        return *got ? base + off + ((wrong_subpage && off % PAGE_SIZE == 4096) ? 4096 : 0) : 0;
     }
     void *getBytesNoCopy() { return data; }
 };
@@ -82,7 +84,7 @@ int main()
     assert(allocations == 0 && logs == 0);
     test_board.name = "qemu-virt";
     cybert_dma_alloc_probe();
-    assert(success && segment_success && allocations == 2 && releases == 2 && pins == 2 && unpins == 2);
+    assert(success && segment_success && subpage_success && allocations == 2 && releases == 2 && pins == 2 && unpins == 2);
     fail_prepare = 4;
     cybert_dma_alloc_probe();
     assert(!success && allocations == 4 && releases == 4 && pins == 3 && unpins == 3);
@@ -95,5 +97,18 @@ int main()
     segment_success = false;
     cybert_dma_alloc_probe();
     assert(!success && !segment_success && allocations == 8 && releases == 8 && pins == 7 && unpins == 7);
+    wrong_segment = false;
+    subpage_success = false;
+    wrong_subpage = true;
+    cybert_dma_alloc_probe();
+    assert(!success && !subpage_success && allocations == 10 && releases == 10 && pins == 9 && unpins == 9);
+    wrong_subpage = false;
+    short_subpage = true;
+    cybert_dma_alloc_probe();
+    assert(!success && !subpage_success && allocations == 12 && releases == 12 && pins == 11 && unpins == 11);
+    short_subpage = false;
+    cybert_dma_alloc_probe();
+    assert(success && subpage_success && allocations == 14 && releases == 14 && pins == 13 && unpins == 13);
     std::puts("Cybert XNU DMA allocator probe: QEMU guard + page inventory + cleanup mock OK");
+    std::puts("Cybert XNU DMA allocator probe: 4K interior physical offsets + CPU samples mock OK");
 }

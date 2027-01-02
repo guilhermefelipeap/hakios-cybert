@@ -76,19 +76,39 @@ static void cybert_dma_alloc_probe(void)
             bytes, page, inventory, count * 2u) == 0;
     for (unsigned i = 0; i < 2 && ok; ++i)
         ok = cybert_dma_segments(mem[i], inventory + i * count, count, page, &segments[i]);
-    if (ok) {
-        volatile uint8_t *a = (volatile uint8_t *)mem[0]->getBytesNoCopy();
-        volatile uint8_t *b = (volatile uint8_t *)mem[1]->getBytesNoCopy();
-        ok = a != NULL && b != NULL && a != b;
-        if (ok) {
-            for (uint64_t off = 0; off < bytes; off += page) {
-                a[off] = 0x35;
-                b[off] = 0xca;
-            }
-            for (uint64_t off = 0; off < bytes; off += page)
-                if (a[off] != 0x35 || b[off] != 0xca) { ok = false; break; }
+    /* Query interior offsets of each held allocation independently. This is
+     * still physical inventory, not an IOVA or device translation. */
+    const unsigned unit = 4096;
+    for (unsigned i = 0; i < 2 && ok; ++i) {
+        for (uint64_t off = 0; off < bytes; off += unit) {
+            uint64_t pa = 0, length = 0;
+            uint64_t expected = inventory[i * count + off / page] + off % page;
+            if (cybert_dma_query_page(mem[i], off, &pa, &length) ||
+                pa != expected || length < unit) { ok = false; break; }
         }
     }
+    if (ok) {
+        volatile uint32_t *a = (volatile uint32_t *)mem[0]->getBytesNoCopy();
+        volatile uint32_t *b = (volatile uint32_t *)mem[1]->getBytesNoCopy();
+        ok = a != NULL && b != NULL && a != b;
+        if (ok) {
+            for (uint64_t off = 0; off < bytes; off += unit) {
+                a[off / sizeof(*a)] = UINT32_C(0x35000000) + (uint32_t)(off / unit);
+                b[off / sizeof(*b)] = UINT32_C(0xca000000) + (uint32_t)(off / unit);
+            }
+            for (uint64_t off = 0; off < bytes; off += unit)
+                if (a[off / sizeof(*a)] != UINT32_C(0x35000000) + (uint32_t)(off / unit) ||
+                    b[off / sizeof(*b)] != UINT32_C(0xca000000) + (uint32_t)(off / unit)) {
+                    ok = false; break;
+                }
+        }
+    }
+#ifdef CYBERT_DIAGNOSTIC_IOMAPPER
+    for (unsigned i = 0; i < 2 && ok; ++i)
+        ok = cybert_iomapper_probe(mem[i], inventory + i * count, count, page,
+            UINT64_C(0x200000000) + i * UINT64_C(0x40000000));
+    if (!ok) IOLog("CYBERT IOMAPPER FAIL mapping-or-inventory\n");
+#endif
     for (unsigned i = 0; i < 2; ++i) {
         if (held[i] && mem[i]->complete() != kIOReturnSuccess) ok = false;
         if (mem[i] != NULL) mem[i]->release();
@@ -99,6 +119,12 @@ static void cybert_dma_alloc_probe(void)
             page, count, (unsigned long long)bytes);
         IOLog("CYBERT DMA SEGMENTS OK front=%u back=%u pages_each=%u unmapped=1\n",
             segments[0], segments[1], count);
+        IOLog("CYBERT DMA SUBPAGES OK unit=4096 units_each=%u cpu_rw=1 unmapped=1\n",
+            (unsigned)(bytes / unit));
+#ifdef CYBERT_DIAGNOSTIC_IOMAPPER
+        IOLog("CYBERT IOMAPPER OK maps=2 unmaps=2 unit=4096 units_each=%u nonidentity=1 invalidated=1 global_unchanged=1 device=0\n",
+            (unsigned)(bytes / unit));
+#endif
     } else
         IOLog("CYBERT DMA ALLOC FAIL allocation-or-inventory\n");
 }

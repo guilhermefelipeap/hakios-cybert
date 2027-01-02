@@ -40,7 +40,10 @@ int main(int argc, char **argv)
         return 1;
     }
     uint8_t *buf = (uint8_t *)malloc(CYBERT_VDMA_FRAME_BYTES);
-    if (!buf) {
+    uint8_t *back = (uint8_t *)malloc(CYBERT_VDMA_FRAME_BYTES);
+    if (!buf || !back) {
+        free(buf);
+        free(back);
         fclose(fp);
         return 1;
     }
@@ -54,24 +57,22 @@ int main(int argc, char **argv)
     if (rc != 0) {
         fprintf(stderr, "FAIL front rc=%d mismatch=%d off=%llu\n",
                 rc, st.mismatch_found, (unsigned long long)st.first_mismatch_off);
-        free(buf); fclose(fp);
+        free(buf); free(back); fclose(fp);
         return 1;
     }
-    st.buffers_freed++;
 
-    /* Test 2: back buffer shifted by 2 MiB (exercises non-zero offset & wrap inside 16 MiB) */
+    /* Test 2: separate back allocation, source shifted by 2 MiB. */
     uint32_t chunks_front = st.chunks;
     struct cybert_vdma_stats st2;
     memset(&st2, 0, sizeof(st2));
-    rc = cybert_vdma_run_buffer(file_read_cb, &ctx, buf, CYBERT_VDMA_FRAME_BYTES,
+    rc = cybert_vdma_run_buffer(file_read_cb, &ctx, back, CYBERT_VDMA_FRAME_BYTES,
                                 2u * 1024u * 1024u, CYBERT_VDMA_SEED, &st2);
     if (rc != 0) {
         fprintf(stderr, "FAIL back rc=%d mismatch=%d off=%llu\n",
                 rc, st2.mismatch_found, (unsigned long long)st2.first_mismatch_off);
-        free(buf); fclose(fp);
+        free(buf); free(back); fclose(fp);
         return 1;
     }
-    st2.buffers_freed++;
 
     /* Test 3: single-bit corruption MUST be detected */
     ctx.inject_corrupt = 1;
@@ -82,20 +83,24 @@ int main(int argc, char **argv)
     if (rc != -2 || !st3.mismatch_found || st3.first_mismatch_off != (4096ULL * 1234ULL)) {
         fprintf(stderr, "FAIL corruption test rc=%d mismatch=%d off=%llu\n",
                 rc, st3.mismatch_found, (unsigned long long)st3.first_mismatch_off);
-        free(buf); fclose(fp);
+        free(buf); free(back); fclose(fp);
         return 1;
     }
 
-    printf("CYBERT DMA TRANSFER OK bytes=%llu chunks=%u\n",
+    free(buf);
+    st.buffers_freed++;
+    free(back);
+    st2.buffers_freed++;
+    fclose(fp);
+
+    printf("CYBERT DMA HOST TRANSFER OK bytes=%llu chunks=%u\n",
            (unsigned long long)CYBERT_VDMA_FRAME_BYTES, chunks_front);
-    printf("CYBERT DMA CONTENT MATCH OK bytes=%llu subpages_4k=%u\n",
+    printf("CYBERT DMA HOST CONTENT MATCH OK bytes=%llu subpages_4k=%u\n",
            (unsigned long long)CYBERT_VDMA_FRAME_BYTES, st.subpages_4k);
-    printf("CYBERT DMA COMPLETION OK buffers=%u freed=%u\n",
+    printf("CYBERT DMA HOST COMPLETION OK buffers=%u freed=%u\n",
            st.buffers_completed + st2.buffers_completed,
            st.buffers_freed + st2.buffers_freed);
-    printf("CORRUPTION REJECTION OK detected_off=%llu\n", (unsigned long long)st3.first_mismatch_off);
-
-    free(buf);
-    fclose(fp);
+    printf("CYBERT DMA HOST CORRUPTION REJECTION OK detected_word_off=%llu\n", (unsigned long long)st3.first_mismatch_off);
+    puts("Scope: host fread callback only; no guest, device DMA or IOMMU verification");
     return 0;
 }

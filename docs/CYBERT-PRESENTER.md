@@ -412,3 +412,20 @@ lifetime of the lease. Local MSVC C11 `/W4 /WX` tests passed, including faults
 at the final unit of the last route, missing callback and post-READY change.
 No real mapper, hardware translation readback or physical scanout is gated
 by this host-only model yet.
+
+The owner's next WSL run passed both the full regression (including the
+per-route fixture) and the guest compositor test: two IOSurface swaps,
+RGB samples and eight vCPUs. No host fixture was thereby executed in XNU.
+To bridge that gap without configuring any IOMMU, the QEMU-only allocation
+probe now independently queries every 4 KiB offset through the held
+IOBufferMemoryDescriptor, compares it against the 16 KiB inventory (or
+4 KiB if that is the CPU page size), checks the remaining physical segment
+length, and writes/reads distinct 32-bit CPU sample values at those offsets
+in both allocations. The new marker is issued only after successful cleanup.
+The parser checks its geometry and requires the existing segment marker;
+the isolated build requires the new marker in the binary and the runner
+requires it in serial for such a binary. Local C++ mock and Python parser
+tests passed, including wrong interior physical addresses, short segments,
+missing/duplicated markers and wrong unit counts. Actual rebuilt XNU guest
+execution is pending. This is a physical-inventory/CPU sample test, not DMA
+coherency, IOVA translation, or hardware scanout evidence.

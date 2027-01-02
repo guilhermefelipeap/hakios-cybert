@@ -126,3 +126,22 @@ test-goodix-events:
 
 test-goodix-panel: test-goodix-events
 	python3 -B tools/test_stage1_xnu.py --goodix --cpus $(CPUS)
+
+.PHONY: test-virtio-ownership test-iomapper-model
+test-virtio-ownership:
+	python3 -B tools/test_prepare_xnu_virtio_ownership.py
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -std=c11 -Wall -Wextra -Werror kernel/cybert/tests/test_virtio_ownership.c -o "$$tmp/test"; \
+	"$$tmp/test"
+
+test-iomapper-model:
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang -std=c11 -Wall -Wextra -Werror kernel/cybert/tests/test_iomapper_model.c -o "$$tmp/test"; \
+	"$$tmp/test"
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	clang++ -std=c++17 -Wall -Wextra -Werror kernel/cybert/tests/test_xnu_iomapper.cpp -o "$$tmp/test"; \
+	"$$tmp/test"
+
+.PHONY: test-smmuv3-reference-parser
+test-smmuv3-reference-parser:
+	python3 -B tools/test_smmuv3_reference_parser.py

@@ -2,8 +2,8 @@
  * cybert_virtio_dma_probe.h — Freestanding VirtIO read-only DMA transfer
  * and byte-exact content verifier for QEMU virt bring-up.
  *
- * Scope: emulated VirtIO DMA validation only (not physical MT6897 IOMMU).
- * Works identically in host unit tests and inside the adapted XNU guest.
+ * Scope: callback-driven transfer/content verifier. The host callback is not
+ * device DMA. A guest integration must independently verify device completion.
  */
 #ifndef CYBERT_VIRTIO_DMA_PROBE_H
 #define CYBERT_VIRTIO_DMA_PROBE_H
@@ -55,7 +55,8 @@ static inline int cybert_vdma_run_buffer(
     uint64_t seed,
     struct cybert_vdma_stats *stats)
 {
-    if (!read_fn || !buf || !stats || buf_bytes == 0 || (buf_bytes & 4095u) != 0)
+    if (!read_fn || !buf || !stats || buf_bytes == 0 || (buf_bytes & 4095u) != 0 ||
+        (src_base_offset & 511u) != 0 || buf_bytes > UINT64_MAX - src_base_offset)
         return -1;
 
     /* Poison entire buffer before DMA so any untouched byte is caught. */
